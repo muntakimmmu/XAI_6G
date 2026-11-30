@@ -80,6 +80,8 @@ class Config:
     # Delta-1: severe-outage budget (Lagrangian, dual ascent) + feasibility-first champion; <0 disables
     sev_budget: float = -1.0
     lam_lr: float = 4.0          # per validation step (every eval_every iterations)
+    u_lo: float = 0.2            # safe-side shift u ~ U(u_lo, u_hi); smaller u = gentler filtering
+    u_hi: float = 0.8
     # scenario curriculum: "archive" (regret vs. solution archive) or "maxmc_discrete"
     # (minimax regret with the MaxMC estimator of Jiang et al. 2021 over a discrete level grid)
     curriculum: str = "archive"
@@ -193,7 +195,7 @@ def train(cfg: Config, log=print):
             safe_rows = member == s_idx
             if cfg.ref_member == "safe+random":
                 rand_rows = member == s_idx - 1
-            u_safe = rng.uniform(0.2, 0.8, n)
+            u_safe = rng.uniform(cfg.u_lo, cfg.u_hi, n)
         elite_rows = np.zeros(n, bool)
         elites = {}
         if cfg.elite:

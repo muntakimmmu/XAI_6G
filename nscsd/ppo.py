@@ -39,6 +39,8 @@ class PPOConfig:
     reward: str = "score"
     eval_every: int = 17
     physics: str = "inline"
+    sev_budget: float = -1.0     # >= 0: PPO-Lagrangian with outage budget and feasibility-first champion
+    lam_lr: float = 4.0
 
 
 def train_ppo(cfg: PPOConfig, log=print):
@@ -48,6 +50,7 @@ def train_ppo(cfg: PPOConfig, log=print):
     opt = torch.optim.Adam(net.parameters(), lr=cfg.lr)
     champion, champion_score, champion_iter = copy.deepcopy(net), -np.inf, 0
     history, env_steps = [], 0
+    lam, champion_key = 0.0, (-1, -np.inf)
     n, T = cfg.n_envs, cfg.T
     timing, t0 = dict(rollouts=0.0, update=0.0, validation=0.0), time.time()
     for u in range(1, cfg.updates + 1):
@@ -62,7 +65,7 @@ def train_ppo(cfg: PPOConfig, log=print):
             s_thr, s_focus, s_drop, rep, _ = repair(obs, thr, focus, drop)
             obs, info = E.step(obs, t, tape, (typ[:, t], inten[:, t], mut[:, t]), (s_thr, s_focus, s_drop),
                                np.zeros(n, bool), cfg.physics)
-            RW.append(info[cfg.reward] - cfg.shield_penalty * rep)
+            RW.append(info[cfg.reward] - cfg.shield_penalty * rep - (lam * info["severe"] if cfg.sev_budget >= 0 else 0.0))
         env_steps += n * T
         timing["rollouts"] += time.perf_counter() - _t
         _t = time.perf_counter()
@@ -106,9 +109,14 @@ def train_ppo(cfg: PPOConfig, log=print):
             _t = time.perf_counter()
             val, per = validation_score(NetDefender(copy.deepcopy(net), shielded=True), cfg.seed, physics=cfg.physics)
             timing["validation"] += time.perf_counter() - _t
-            if val > champion_score:
+            if cfg.sev_budget >= 0:  # Lagrangian: dual ascent and feasibility-first selection, as in IMBANG
+                lam = max(0.0, lam + cfg.lam_lr * (per["sev_mean"] - cfg.sev_budget))
+                key = (1, val) if per["sev_mean"] <= cfg.sev_budget else (0, -per["sev_mean"])
+                if key > champion_key:
+                    champion, champion_score, champion_iter, champion_key = copy.deepcopy(net), val, u, key
+            elif val > champion_score:
                 champion, champion_score, champion_iter = copy.deepcopy(net), val, u
-            history.append(dict(iter=u, env_steps=env_steps, val=val, champion=champion_score,
+            history.append(dict(iter=u, env_steps=env_steps, val=val, champion=champion_score, lam=lam,
                                 champion_iter=champion_iter, **{f"val_{k}": x for k, x in per.items()}))
             log(f"[ppo seed {cfg.seed}] upd {u:4d} steps {env_steps/1e6:.2f}M val {val:+.3f} "
                 f"champ {champion_score:+.3f}@{champion_iter}")

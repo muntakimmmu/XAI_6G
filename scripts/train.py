@@ -38,6 +38,10 @@ VARIANTS = {
     # SPAN: Safety-sPANning group-relative policy optimization (outage budget + safe-side member,
     # discrete minimax-regret curriculum scored with MaxMC)
     "span": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True),
+    # sensitivity of IMBANG (revision): outage budget and strength of the safe-side shift
+    "span_k02": dict(curriculum="maxmc_discrete", sev_budget=0.02, safe_member=True),
+    "span_k10": dict(curriculum="maxmc_discrete", sev_budget=0.10, safe_member=True),
+    "span_umild": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True, u_lo=0.5, u_hi=0.9),
     "span_nosafe": dict(curriculum="maxmc_discrete", sev_budget=0.05),
     "span_cgrpo": dict(curriculum="maxmc_discrete", sev_budget=0.05, cost_norm="channel"),
     "maxmc_only": dict(curriculum="maxmc_discrete"),
@@ -62,7 +66,7 @@ VARIANTS.update({k.replace("span", "straddle"): v for k, v in list(VARIANTS.item
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--method", default="nscsd", choices=list(VARIANTS) + ["ppo", "ppo_sentinel_reward"])
+    ap.add_argument("--method", default="nscsd", choices=list(VARIANTS) + ["ppo", "ppo_sentinel_reward", "ppo_lag"])
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--iters", type=int, default=None)
     ap.add_argument("--physics", default="inline", choices=["inline", "upstream"])
@@ -76,6 +80,8 @@ def main():
         cfg = PPOConfig(seed=args.seed, physics=args.physics)
         if args.method == "ppo_sentinel_reward":
             cfg.reward = "reward"
+        if args.method == "ppo_lag":
+            cfg.sev_budget = 0.05
         if args.iters:
             cfg.updates = args.iters
         res = train_ppo(cfg)

@@ -40,3 +40,4 @@ paper/tnsm/*.aux
 paper/tnsm/*.log
 paper/tnsm/*.blg
 paper/tnsm/*.out
+runs_rev/
