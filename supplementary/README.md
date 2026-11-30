@@ -12,7 +12,7 @@ IMBANG stands for **I**nterpretable, **M**onotone-safe, **B**udgeted, **A**dvers
 - the trained checkpoints (10 seeds) of every method reported in the letter;
 - the supplementary document `IMBANG_supplementary_material.pdf`: full simulator and shield
   specification, complete proofs, all settings, extended results and the experiments added in
-  revision (Tables S1-S22, Figs. S1-S3).
+  revision (Tables S1-S22, Figs. S1-S4).
 
 Every number in the letter can be regenerated from these files.
 
@@ -28,7 +28,7 @@ tests/              equivalence tests of the port against Sentinel's reference i
 results/            per-seed CSV files and summaries used in the letter
 runs/inline/        trained checkpoints: <method>/seed<42..51>/{champion.pt, final.pt, meta.json,
                     history.csv, tree.pkl, tree_rules.txt}
-reference_figures/  Figs. 2-4 as they appear in the letter
+reference_figures/  Figs. 2-4 of the letter and Fig. S4 of the supplement
 IMBANG_supplementary_material.pdf   supplementary document
 NOTICE              attribution for the parts derived from Sentinel (MIT licence)
 ```
@@ -61,12 +61,13 @@ In the CSV files, `benchmark` is the composite score b, `severe` is severe outag
 
 | Item in the letter | Data | Produced by | Tabulated / plotted by |
 |---|---|---|---|
-| Fig. 2 (constraint cancellation, 80 checkpoints) | `results/cliff_probe_final_by_seed.csv` | `scripts/cliff_probe.py` | `scripts/icc_assets.py` |
-| Table II (every metric, Protocol B) | `results/full/protocolB_by_seed.csv` | `scripts/evaluate.py` | `scripts/coml_assets.py` |
+| Fig. 2 (concept: one real group, cancellation and restoration) | `results/concept_example.json` | `scripts/concept_example.py` | `scripts/concept_example.py --plot` |
+| Table I (every metric, Protocol B) | `results/full/protocolB_by_seed.csv` | `scripts/evaluate.py` | `scripts/coml_assets.py` |
+| Table II (reference-slot ablation) | `results/full/`, `results/ablation_ref/protocol{B,C}_by_seed.csv`, `runs/inline/*/seed*/history.csv` | `scripts/train.py`, `scripts/evaluate.py` | `scripts/coml_assets.py` |
+| Fig. 3 (training dynamics) | `runs/inline/{span,span_cgrpo,span_nosafe}/seed*/history.csv` | `scripts/train.py` | `scripts/nl_assets.py` |
 | Table III (generalisation) | `results/full/protocol{A,B,C}_by_seed.csv`, `results/adaptive_attacker_by_seed.csv` | `scripts/evaluate.py`, `scripts/adaptive_attacker.py` | `scripts/coml_assets.py` |
-| Fig. 3 (operating curve) | `results/intensity_sweep_by_seed.csv` | `scripts/intensity_sweep.py` | `scripts/nl_assets.py` |
-| Table IV (reference-slot ablation) | `results/full/`, `results/ablation_ref/protocol{B,C}_by_seed.csv`, `runs/inline/*/seed*/history.csv` | `scripts/train.py`, `scripts/evaluate.py` | `scripts/coml_assets.py` |
-| Fig. 4 (training dynamics) | `runs/inline/{span,span_cgrpo,span_nosafe}/seed*/history.csv` | `scripts/train.py` | `scripts/nl_assets.py` |
+| Fig. 4 (operating curve) | `results/intensity_sweep_by_seed.csv` | `scripts/intensity_sweep.py` | `scripts/nl_assets.py` |
+| 80-checkpoint evidence (Sec. III-A; Fig. S4) | `results/cliff_probe_final_by_seed.csv` | `scripts/cliff_probe.py` | `scripts/icc_assets.py` |
 | Training cost | `results/compute_timing_by_seed.csv` | `scripts/train.py --out runs/timing` | `scripts/supp_assets.py` (Table S22) |
 | Multi-step check of Prop. 2 (Table S5) and with A3 violated (Table S20) | `results/safe_member_check_by_seed.csv`, `results/safe_member_check_upstream_by_seed.csv` | `scripts/safe_member_check.py [--physics upstream]` | `scripts/supp_assets.py` |
 | Signal-restoration probe (Table S19) | `results/restoration_probe_by_seed.csv` | `scripts/restoration_probe.py` | `scripts/supp_assets.py` |
@@ -99,9 +100,10 @@ python -m pytest -q tests
 
 **2. Regenerate the tables and figures from the included results** (about a minute; no training):
 ```bash
-python scripts/icc_assets.py      # Fig. 2 -> paper/icc/figures/
+python scripts/icc_assets.py      # Fig. S4 -> paper/icc/figures/
+python scripts/concept_example.py --plot   # Fig. 2 -> paper/coml/figures/
 python scripts/nl_assets.py       # Figs. 3-4 -> paper/nl/figures/
-python scripts/coml_assets.py     # Tables II-IV of the letter -> paper/coml/
+python scripts/coml_assets.py     # Tables I-III of the letter -> paper/coml/
 python scripts/supp_assets.py     # Tables S1-S22, Figs. S1-S3 -> paper/coml/supp/
 ```
 
@@ -112,6 +114,7 @@ python scripts/evaluate.py --out results/full --methods span span_nosafe span_cg
 python scripts/evaluate.py --out results/ablation_ref --methods ref_fixed ref_random ref_teacher ref_safe_random
 python scripts/intensity_sweep.py                                     # Fig. 3
 python scripts/adaptive_attacker.py --updates 400                     # learned attacker (Table III)
+python scripts/concept_example.py                                     # Fig. 2 example group
 python scripts/safe_member_check.py; python scripts/safe_member_check.py --physics upstream
 python scripts/restoration_probe.py
 python scripts/human_in_loop.py

@@ -303,7 +303,7 @@ def tab_mechanism():
     hdr = (" & \\multicolumn{3}{c}{Strong flood} & \\multicolumn{3}{c}{Polymorphic flood} \\\\\n"
            "\\cmidrule(lr){2-4}\\cmidrule(l){5-7}\n"
            "Method & Span rate & Drop spread & Severe rate & Span rate & Drop spread & Severe rate \\\\")
-    table("tab_mechanism.tex", "Constraint-Cancellation Probe on the 80 Trained Checkpoints of Fig.~2 of the Letter",
+    table("tab_mechanism.tex", "Constraint-Cancellation Probe on the 80 Trained Checkpoints of Fig.~\\ref{fig:s-mech}",
           "tab:s-mech", "@{}lcccccc@{}", hdr, rows,
           note="From overload states reached after 20 deterministic windows, 64 contexts are forked into $G=8$ "
                "stochastic members sharing traffic and rolled out for $H=8$ windows. Span rate: share of groups "
@@ -393,7 +393,7 @@ def tab_intensity():
     hdr = (" & \\multicolumn{3}{c}{Severe / 500 $\\downarrow$} & \\multicolumn{3}{c}{Leakage $\\downarrow$} & "
            "\\multicolumn{3}{c}{Quality $\\uparrow$} \\\\\n\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\\cmidrule(l){8-10}\n"
            "Intensity & Sentinel & C-GRPO & IMBANG & Sentinel & C-GRPO & IMBANG & Sentinel & C-GRPO & IMBANG \\\\")
-    table("tab_intensity.tex", "Operating Curve over Attack Intensity (Data of Fig.~3 of the Letter)", "tab:s-int",
+    table("tab_intensity.tex", "Operating Curve over Attack Intensity (Data of Fig.~4 of the Letter)", "tab:s-int",
           "@{}c" + "c" * 9 + "@{}", hdr, rows,
           note="Training attack mix (SYN, UDP, HTTP, mixed), 20 episodes of 100 windows per point and seed, "
                "identical traffic for all defenders; means over ten seeds.")

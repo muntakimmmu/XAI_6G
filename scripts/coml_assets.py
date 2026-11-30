@@ -68,25 +68,25 @@ def table_main():
             cis.append(f"$\\pm${h:.{dd}f}")
     rows += ["\\midrule", "Mean & " + " & ".join(means) + " \\\\",
              "95\\% CI & " + " & ".join(cis) + " \\\\"]
-    tex = r"""\begin{table}[t]
+    tex = r"""\begin{table*}[t]
 \centering
 \caption{Protocol B over Ten Seeds: Each Metric Separately (Sentinel / IMBANG)}
 \label{tab:main}
-\setlength{\tabcolsep}{2pt}
-\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{5pt}
+{%
 \begin{tabular}{@{}lcccccccc@{}}
 \toprule
  & \multicolumn{2}{c}{Composite $\uparrow$} & \multicolumn{2}{c}{Severe / 500 $\downarrow$} & \multicolumn{2}{c}{Leakage $\downarrow$} & \multicolumn{2}{c}{Quality $\uparrow$} \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
-Scenario & Sent. & IMB. & Sent. & IMB. & Sent. & IMB. & Sent. & IMB. \\
+Scenario & Sentinel & IMBANG & Sentinel & IMBANG & Sentinel & IMBANG & Sentinel & IMBANG \\
 \midrule
 """ + "\n".join(rows) + r"""
 \bottomrule
 \end{tabular}}
 
 \vspace{2pt}
-\parbox{\columnwidth}{\scriptsize $^\dagger$Family never seen in training. $^\ast$Held-out stress test. $^\star$IMBANG better, $^\circ$IMBANG worse than Sentinel (paired $t$-test over seeds, Holm-corrected over the eight scenarios, $p<0.05$). Leakage $=1-$ share of attack traffic removed.}
-\end{table}
+\parbox{\textwidth}{\scriptsize $^\dagger$Family never seen in training. $^\ast$Held-out stress test. $^\star$IMBANG better, $^\circ$IMBANG worse than Sentinel (paired $t$-test over seeds, Holm-corrected over the eight scenarios, $p<0.05$). Leakage $=1-$ share of attack traffic removed.}
+\end{table*}
 """
     open(os.path.join(OUT, "tab_main.tex"), "w").write(tex)
 

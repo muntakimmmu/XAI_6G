@@ -57,7 +57,7 @@ GRPO + budget & \texttt{span\_nosafe} & IMBANG without the safe-side member \\
 \;\;+ uncentred cost & \texttt{span\_abscost} & GRPO + budget with a cost advantage referenced to $\kappa$ instead of the group mean \\
 MaxMC curriculum, no budget & \texttt{maxmc\_only} & curriculum only (extra baseline) \\
 GRPO, no budget & \texttt{nscsd} & GRPO with archive curriculum, no budget \\
-Plain GRPO & \texttt{grpo\_vanilla} & GRPO without archive, elites, anchor or shield tuning (Fig.~2 only) \\
+Plain GRPO & \texttt{grpo\_vanilla} & GRPO without archive, elites, anchor or shield tuning (Fig.~\ref{fig:s-mech} only) \\
 \;\;+ expert teacher & \texttt{ref\_teacher} & reference slot filled by Sentinel's action (expert reference sample) \\
 \;\;+ fixed conservative action & \texttt{ref\_fixed} & reference slot filled by threshold 0.4, drop 0.1 \\
 \;\;+ random action & \texttt{ref\_random} & reference slot filled by a uniformly random action \\
@@ -171,7 +171,7 @@ If $K_g\equiv K$, then $\bar R=\bar O-\lambda K$, so $R_g-\bar R=O_g-\bar O$ for
 \end{proof}
 
 \begin{remark}
-The argument uses only the fact that the advantage is invariant to adding the same constant to every return in a group. It therefore covers any group-centred advantage, with or without scaling. In such a group, the policy-gradient estimate is identical for every value of $\lambda$, so raising the multiplier cannot change the update. This is what Fig.~4 of the letter shows for ``budget only''. An \emph{uncentred} cost term, $\hat A_g-\lambda(K_g/H-\kappa)$, survives the centring but adds the same value to every member of such a group. In the clipped surrogate this shifts all sampled actions alike instead of pointing towards safer ones. This is consistent with the result in Table~\ref{tab:s-methods} that the uncentred cost does not restore feasibility.
+The argument uses only the fact that the advantage is invariant to adding the same constant to every return in a group. It therefore covers any group-centred advantage, with or without scaling. In such a group, the policy-gradient estimate is identical for every value of $\lambda$, so raising the multiplier cannot change the update. This is what Fig.~3 of the letter shows for ``budget only''. An \emph{uncentred} cost term, $\hat A_g-\lambda(K_g/H-\kappa)$, survives the centring but adds the same value to every member of such a group. In the clipped surrogate this shifts all sampled actions alike instead of pointing towards safer ones. This is consistent with the result in Table~\ref{tab:s-methods} that the uncentred cost does not restore feasibility.
 \end{remark}
 
 \begin{proposition}[Safe-side direction]
@@ -250,7 +250,7 @@ The worst scenario found is then re-scored on 20 fresh episodes of 100 windows.
 \section{Extended Results}
 \label{sec:s-results}
 % ===========================================================================
-Tables~\ref{tab:s-b1} and~\ref{tab:s-b2} extend Table~II of the letter with confidence intervals, service quality, leakage and the PPO baseline. Table~\ref{tab:s-tests} gives the paired tests behind the significance marks. Table~\ref{tab:s-a} reports Protocol~A by scenario, and Table~\ref{tab:s-methods} compares all trained methods across the three protocols. Fig.~\ref{fig:s-seeds} shows the seed-level pairs: IMBANG scores higher than Sentinel on every seed and has a far narrower spread of outages. Fig.~\ref{fig:s-scen} breaks the severe outages down by scenario.
+Tables~\ref{tab:s-b1} and~\ref{tab:s-b2} extend Table~I of the letter with confidence intervals, service quality, leakage and the PPO baseline. Table~\ref{tab:s-tests} gives the paired tests behind the significance marks. Table~\ref{tab:s-a} reports Protocol~A by scenario, and Table~\ref{tab:s-methods} compares all trained methods across the three protocols. Fig.~\ref{fig:s-seeds} shows the seed-level pairs: IMBANG scores higher than Sentinel on every seed and has a far narrower spread of outages. Fig.~\ref{fig:s-scen} breaks the severe outages down by scenario.
 
 Table~\ref{tab:s-methods} also lists the four reference heuristics shipped with Sentinel's code. They show why the outage count alone is not a sufficient measure. Sentinel's adaptive heuristic matches IMBANG's outage count (14.5 against 14.8 per 500 windows), but only because it filters very little: it lets 96.9\% of the attack traffic through, against 83.9\% for IMBANG. Its composite score is lower than that of every learned defender.
 
@@ -278,7 +278,7 @@ Table~\ref{tab:s-methods} also lists the four reference heuristics shipped with 
 
 \input{tab_redteam.tex}
 
-\textbf{Operating curve.} Table~\ref{tab:s-int} lists the data of Fig.~3 of the letter.
+\textbf{Operating curve.} Table~\ref{tab:s-int} lists the data of Fig.~4 of the letter.
 
 \input{tab_intensity.tex}
 
@@ -286,11 +286,11 @@ Table~\ref{tab:s-methods} also lists the four reference heuristics shipped with 
 \section{Mechanism Diagnostics}
 \label{sec:s-mech}
 % ===========================================================================
-Table~\ref{tab:s-mech} gives the per-method values behind Fig.~2 of the letter. Across methods, a narrow drop spread goes with a low span rate and with frequent outages: plain GRPO samples drop probabilities with a spread of only 0.05 and is in a severe outage in 76\% of overload windows.
+Table~\ref{tab:s-mech} gives the per-method values behind Fig.~\ref{fig:s-mech}, which summarises the 80-checkpoint evidence cited in Section~III-A of the letter. Across methods, a narrow drop spread goes with a low span rate and with frequent outages: plain GRPO samples drop probabilities with a spread of only 0.05 and is in a severe outage in 76\% of overload windows.
 
 The table also shows that the safe-side member does not work by widening the trained policy's own action spread. Under strong floods, the budget-only policies span 93\% of overload groups yet remain in outage in 35\% of windows; IMBANG spans 89\% and is in outage in 19\%. The same holds during training: Fig.~\ref{fig:s-span} shows that the span rate, averaged over all training contexts, is similar with and without the safe-side member (0.42 and 0.43 over the last 100 iterations).
 
-What the member adds is a group member that is guaranteed to be no less safe, and whose advantage is positive whenever the gentler action paid off. The update thus gets a direction towards fewer outages that does not depend on the policy's own exploration. This is consistent with Fig.~4 of the letter, where the multiplier stays small for IMBANG but keeps growing without the member. Section~\ref{sec:s-rev} tests which properties of the member matter by filling the same slot in other ways.
+What the member adds is a group member that is guaranteed to be no less safe, and whose advantage is positive whenever the gentler action paid off. The update thus gets a direction towards fewer outages that does not depend on the policy's own exploration. This is consistent with Fig.~3 of the letter, where the multiplier stays small for IMBANG but keeps growing without the member. Section~\ref{sec:s-rev} tests which properties of the member matter by filling the same slot in other ways.
 
 \input{tab_mechanism.tex}
 
@@ -299,6 +299,13 @@ What the member adds is a group member that is guaranteed to be no less safe, an
 \includegraphics[width=0.85\textwidth]{figures/spanrate.pdf}
 \caption{Span rate during training: share of groups whose members differ in outage count, averaged over all training contexts (mean and 95\% confidence band over ten seeds). The safe-side member does not raise this average; its effect is on the direction of the update (Section~\ref{sec:s-mech}).}
 \label{fig:s-span}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/mechanism.pdf}
+\caption{Constraint cancellation under full-intensity floods: 80 trained checkpoints (8 methods $\times$ 10 seeds), each forked into groups of $G=8$ members sharing traffic. (a) Span rate against the within-group standard deviation of the sampled drop probability ($r=0.91$). (b) Severe-outage rate against span rate ($r=-0.61$).}
+\label{fig:s-mech}
 \end{figure}
 
 % ===========================================================================

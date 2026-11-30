@@ -16,7 +16,7 @@ METHODS="span span_nosafe span_cgrpo span_cgrpo_safe span_entropy span_abscost n
          ref_teacher ref_fixed ref_random ref_safe_random"
 SCRIPTS="train.py run_all.sh evaluate.py span_report.py cliff_probe.py intensity_sweep.py human_in_loop.py
          mechanism_probe.py diagnostics.py icc_assets.py nl_assets.py safe_member_check.py supp_assets.py
-         coml_assets.py adaptive_attacker.py restoration_probe.py"
+         coml_assets.py adaptive_attacker.py restoration_probe.py concept_example.py"
 
 mkdir -p "$STAGE"/{scripts,results,runs/inline,reference_figures}
 cp supplementary/README.md NOTICE requirements.txt "$STAGE"/
@@ -31,13 +31,13 @@ cp results/{cliff_probe_by_seed.csv,cliff_probe_final_by_seed.csv,CLIFF_PROBE.md
 cp results/{intensity_sweep_by_seed.csv,safe_member_check_by_seed.csv,mechanism_probe.csv,MECHANISM.md,DIAGNOSTICS.md} "$STAGE"/results/
 cp results/{reproduction.csv,headroom.csv} "$STAGE"/results/
 cp results/{safe_member_check_upstream_by_seed.csv,restoration_probe_by_seed.csv,adaptive_attacker_by_seed.csv} "$STAGE"/results/
-cp results/compute_timing_by_seed.csv "$STAGE"/results/
+cp results/compute_timing_by_seed.csv results/concept_example.json "$STAGE"/results/
 mkdir -p "$STAGE"/results/ablation_ref && cp results/ablation_ref/*.csv "$STAGE"/results/ablation_ref/
 
 # trained checkpoints, laid out as the scripts expect (runs/inline/<method>/seed<k>/)
 for m in $METHODS; do cp -r runs/inline/$m "$STAGE"/runs/inline/; done
 
-cp paper/coml/figures/{mechanism,intensity,dynamics}.pdf "$STAGE"/reference_figures/
+cp paper/coml/figures/{concept,dynamics,intensity,mechanism}.pdf "$STAGE"/reference_figures/
 cp paper/coml/supp/imbang_supplementary.pdf "$STAGE"/IMBANG_supplementary_material.pdf
 
 find "$STAGE" \( -name __pycache__ -o -name '*.pyc' -o -name .running -o -name .pytest_cache \) -prune -exec rm -rf {} +
