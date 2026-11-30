@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Resumable driver for Sentinel at IMBANG's learning budget (seed-level resume).
+#   bash scripts/sentinel_long_resume.sh
+# Jobs: Sentinel retrained at its published 2,000 generations (seed 42, a check against its release)
+# and at 13,500 generations (1.35M learning windows) for seeds 42-51. Sentinel's script cannot save
+# its state mid-run, so an unfinished seed restarts from scratch; runs are deterministic, so the
+# result is the same. Each finished job writes DONE and is committed and pushed at once, so a fresh
+# machine (git pull of the branch) resumes with only the missing seeds.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+BR=claude/compassionate-edison-m159ba
+D=runs_rev/sentinel_long
+mkdir -p $D/logs
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+
+# environment of a fresh machine: Sentinel's repository and its two extra Python dependencies
+[ -d ../sentinel-ddos ] || git clone -q https://github.com/AliAlfatemi/sentinel-ddos ../sentinel-ddos
+python -c "import tqdm, yaml" 2>/dev/null || python -m pip install -q tqdm pyyaml
+
+job() {  # kind generations seed
+  local kind=$1 gens=$2 seed=$3 out=$D/$1_seed$3
+  [ -f $out/DONE ] && { echo "$kind seed $seed already done"; return; }
+  rm -rf $out
+  if python scripts/sentinel_long.py --generations $gens --seeds $seed --out $out > $D/logs/${kind}_seed$seed.log 2>&1; then
+    date -u +%FT%TZ > $out/DONE
+    ( flock 9
+      git add -f $out $D/logs/${kind}_seed$seed.log
+      git commit -q -m "Sentinel retrained for $gens generations, seed $seed
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LYhor7AU5c15tmH3K7mzvX"
+      for i in 1 2 3 4; do git push -q origin $BR && break; git pull -q --no-rebase origin $BR; sleep $((2**i)); done
+    ) 9>"$ROOT/$D/.gitlock"
+    echo "$kind seed $seed exit 0"
+  else
+    echo "$kind seed $seed exit FAILED"
+  fi
+}
+export -f job; export D BR ROOT
+{ echo "check 2000 42"; for s in $(seq 42 51); do echo "long 13500 $s"; done; } | xargs -P 4 -L 1 bash -c 'job "$@"' _
+echo "ALL JOBS FINISHED"
