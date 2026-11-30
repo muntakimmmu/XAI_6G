@@ -1,5 +1,5 @@
 \documentclass[11pt,a4paper]{article}
-\usepackage[a4paper,top=1.6cm,bottom=1.6cm,left=2.2cm,right=2.2cm]{geometry}
+\usepackage[a4paper,top=1.4cm,bottom=1.4cm,left=2.2cm,right=2.2cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{mathptmx}
 \usepackage[hidelinks]{hyperref}
@@ -19,30 +19,29 @@ Multimedia University, Cyberjaya 63100, Selangor, Malaysia\\[4pt]
 The Editor-in-Chief\\
 \emph{IEEE Communications Letters}
 
-\textbf{Subject: Submission of the letter ``IMBANG: Balancing DDoS Mitigation and Service Outages with Safety-Spanning Group-Relative Policy Optimisation''}
+\textbf{Subject: Submission of the letter ``IMBANG: Restoring the Outage Constraint in Group-Relative Policy Optimisation for DDoS Mitigation''}
 
 Dear Editor-in-Chief,
 
 We are pleased to submit the above manuscript for consideration as a letter in \emph{IEEE Communications Letters}. The manuscript is four pages long and is accompanied by supplementary material.
 
-\textbf{Problem.} Learned DDoS defenders at the network edge must remove attack traffic without cutting off legitimate users. Sentinel (IEEE TNSM, 2026), a recent neuro-symbolic framework, trains a shielded PPO agent against a co-evolving attacker. By its own account, its training degrades late in every run, and severe service outages persist under heavy floods.
+\textbf{Problem.} Sentinel (IEEE TNSM, 2026), a recent neuro-symbolic framework, trains a shielded PPO agent against a co-evolving attacker. By its own account, its training degrades late in every run, and severe service outages persist under heavy floods.
 
-\textbf{Contribution.} We replace co-evolution with critic-free Group Relative Policy Optimization (GRPO), which needs neither a value network nor a learned opponent. We show that this change has a hidden cost. When every rollout in a group suffers the same number of outages, group centring removes the outage penalty from the update, so a GRPO-trained defender leaks less attack traffic but causes more outages. We prove this for any group-centred advantage and confirm it on 80 trained checkpoints. We then propose IMBANG, which fills one group slot with a rollout that is provably no less safe than the policy's own action, under three stated assumptions, together with an outage budget.
+\textbf{Contribution.} We replace co-evolution with critic-free Group Relative Policy Optimization (GRPO), which needs neither a value network nor a learned opponent. This has a hidden cost: when every rollout in a group suffers the same number of outages, group centring removes the outage penalty from the update, so a GRPO-trained defender leaks less attack traffic but causes more outages. We state this elementary property for any group-centred advantage and find evidence consistent with it on 80 trained checkpoints. We then show that a reference rollout in one group slot restores the signal, and propose IMBANG, whose reference rollout is a gentler copy of the policy's own action that is no less safe under three stated assumptions, together with an outage budget.
 
 \textbf{Evidence.} Over ten seeds paired with Sentinel's released checkpoints, IMBANG:
 \begin{itemize}[nosep,leftmargin=1.4em]
-\item achieves a significantly higher composite score than Sentinel in all eight attack scenarios (Holm-corrected paired tests);
-\item reduces severe outages by 57\% (from 34.4 to 14.8 per 500 control windows);
-\item meets the operator's outage budget in nine seeds out of ten, against three for Constrained GRPO;
-\item outperforms a PPO baseline given the same training budget, trains in 2.6 minutes on one CPU core and decides in under 0.3\,ms per window.
+\item scores significantly higher than PPO with the same training budget in seven of eight attack scenarios, and than Sentinel (trained with fewer windows on a shaped reward) in all eight;
+\item reduces severe outages from Sentinel's 34.4 to 14.8 per 500 windows and trains in 2.6 minutes on one CPU core;
+\item meets the operator's outage budget on all ten seeds at test, and in nine of ten during training, against three for Constrained GRPO;
 \end{itemize}
-The letter reports every metric separately with confidence intervals, an ablation of the group member that carries the safety signal, and its limitations: IMBANG incurs more severe outages than Sentinel on zero-shot ICMP floods, and no defender, Sentinel included, withstands a learned best-response attacker.
+The letter reports every metric separately with confidence intervals, an ablation of the group member that carries the safety signal, and its limitations: IMBANG matches, but does not exceed, the composite score of Constrained GRPO and of a random reference member; it has more outages than Sentinel on zero-shot ICMP floods; and no defender withstands a learned best-response attacker.
 
-\textbf{Relevance.} The letter addresses safe, learning-based traffic control at the 6G edge, which is of direct interest to the journal's readership in communication networks and their security. The failure mode it identifies applies to any group-relative training with a shared safety constraint.
+\textbf{Relevance.} The letter addresses safe, learning-based traffic control at the network edge, of direct interest to the journal's readers in network security. The failure mode it identifies applies to any group-relative training with a shared safety constraint.
 
 \textbf{Supplementary material and reproducibility.} The supplementary material contains:
 \begin{itemize}[nosep,leftmargin=1.4em]
-\item a 13-page document with the full system model, complete proofs, all settings and extended results;
+\item a 14-page document with the full system model, complete proofs, all settings and extended results;
 \item an archive with the code, the per-seed results and the trained checkpoints, from which every table and figure can be regenerated.
 \end{itemize}
 

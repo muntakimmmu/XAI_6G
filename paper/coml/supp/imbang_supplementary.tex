@@ -226,6 +226,15 @@ The certificate is empirical, not a formal guarantee.
 
 \input{tab_hyper.tex}
 
+\textbf{Training dynamics.} Fig.~\ref{fig:s-dyn} shows the validation outage rate and the multiplier during training. Without a reference member, $\lambda$ keeps rising (to 7.7 on average at the end) while outages stay above the budget; with the safe-side member the budget is met early and $\lambda$ settles near 0.4.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/dynamics.pdf}
+\caption{Training dynamics (mean and 95\% band over ten seeds). (a) Validation outage rate; dotted: budget $\kappa$. (b) Multiplier $\lambda$.}
+\label{fig:s-dyn}
+\end{figure}
+
 % ===========================================================================
 \section{Evaluation Protocols and Statistics}
 \label{sec:s-eval}
@@ -250,7 +259,7 @@ The worst scenario found is then re-scored on 20 fresh episodes of 100 windows.
 \section{Extended Results}
 \label{sec:s-results}
 % ===========================================================================
-Tables~\ref{tab:s-b1} and~\ref{tab:s-b2} extend Table~I of the letter with confidence intervals, service quality, leakage and the PPO baseline. Table~\ref{tab:s-tests} gives the paired tests behind the significance marks. Table~\ref{tab:s-a} reports Protocol~A by scenario, and Table~\ref{tab:s-methods} compares all trained methods across the three protocols. Fig.~\ref{fig:s-seeds} shows the seed-level pairs: IMBANG scores higher than Sentinel on every seed and has a far narrower spread of outages. Fig.~\ref{fig:s-scen} breaks the severe outages down by scenario.
+Tables~\ref{tab:s-b1} and~\ref{tab:s-b2} extend Table~I of the letter with per-scenario confidence intervals and further baselines. Table~\ref{tab:s-tests} gives the paired tests behind the significance marks. Table~\ref{tab:s-a} reports Protocol~A by scenario, and Table~\ref{tab:s-methods} compares all trained methods across the three protocols. Fig.~\ref{fig:s-seeds} shows the seed-level pairs: IMBANG scores higher than Sentinel on every seed and has a far narrower spread of outages. Fig.~\ref{fig:s-scen} breaks the severe outages down by scenario.
 
 Table~\ref{tab:s-methods} also lists the four reference heuristics shipped with Sentinel's code. They show why the outage count alone is not a sufficient measure. Sentinel's adaptive heuristic matches IMBANG's outage count (14.5 against 14.8 per 500 windows), but only because it filters very little: it lets 96.9\% of the attack traffic through, against 83.9\% for IMBANG. Its composite score is lower than that of every learned defender.
 
@@ -278,7 +287,14 @@ Table~\ref{tab:s-methods} also lists the four reference heuristics shipped with 
 
 \input{tab_redteam.tex}
 
-\textbf{Operating curve.} Table~\ref{tab:s-int} lists the data of Fig.~4 of the letter.
+\textbf{Operating curve.} Fig.~\ref{fig:s-int} shows severe outages and leakage as the intensity of the training attack mix grows; Table~\ref{tab:s-int} lists the data, which Section~IV-D of the letter summarises.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/intensity.pdf}
+\caption{Operating curve over attack intensity $i$ (training attack mix, 20 episodes per point; mean and 95\% band over ten seeds). (a) Severe outages per 500 windows near link saturation. (b) Share of attack traffic delivered.}
+\label{fig:s-int}
+\end{figure}
 
 \input{tab_intensity.tex}
 
@@ -349,7 +365,7 @@ The letter notes that IMBANG has more severe outages than Sentinel under zero-sh
 \section{Experiments Added in Revision}
 \label{sec:s-rev}
 % ===========================================================================
-\textbf{What fills the reference slot.} Table~\ref{tab:s-refabl} keeps the outage budget and the MaxMC curriculum fixed and varies only the member placed in the reference slot. Every reference member reduces outages relative to none, which confirms that the cancellation of Proposition~1 is what limits budget-only GRPO. The members differ in how they do it. Sentinel used as an expert teacher, the analogue of reference-sample methods for language models, meets the budget in three seeds out of ten. A fixed conservative action meets it in five. A random action meets it in six and reaches a slightly higher composite score than IMBANG, because it leaks less attack traffic; it does so at significantly lower service quality. Every variant that contains the safe-side member meets the budget in nine seeds with the highest service quality, and adding a random member to IMBANG leaves its composite score unchanged.
+\textbf{What fills the reference slot.} Table~\ref{tab:s-refabl} keeps the outage budget and the MaxMC curriculum fixed and varies only the member placed in the reference slot. Every reference member reduces outages relative to none, which is consistent with the cancellation of Proposition~1 being what limits budget-only GRPO. The members differ in how they do it. Sentinel used as an expert teacher, the analogue of reference-sample methods for language models, meets the budget in three seeds out of ten. A fixed conservative action meets it in five. A random action meets it in six and reaches a slightly higher composite score than IMBANG, because it leaks less attack traffic; it does so at significantly lower service quality. Every variant that contains the safe-side member meets the budget in nine seeds with the highest service quality, and adding a random member to IMBANG leaves its composite score unchanged.
 
 \input{tab_refablation.tex}
 
