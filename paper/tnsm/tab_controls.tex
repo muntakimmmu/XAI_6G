@@ -1,0 +1,33 @@
+\begin{table}[t]
+\centering
+\caption{Controls for Training Budget, Explicit Constraint, Model Selection and Stability (Ten Seeds, Eight Test Scenarios)}
+\label{tab:controls}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Method & Learn. & Optimiser & Attacker & Budget & Comp. $\uparrow$ & Severe $\downarrow$ & Test \\
+\midrule
+Sentinel~\cite{alfatemi2026sentinel} & 0.2M & PPO & yes & -- & -0.304$^\circ$ & 34.4$^\circ$ & 2/10 \\
+\;\;lowest-outage checkpoint & 0.2M & PPO & yes & sel. & -0.313$^\circ$ & 34.3$^\circ$ & 2/10 \\
+\;\;final checkpoint & 0.2M & PPO & yes & -- & -0.352$^\circ$ & 49.8 & 2/10 \\
+\midrule
+PPO + shield & 1.35M & PPO & no & -- & -0.276$^\circ$ & 19.6 & 6/10 \\
+PPO-Lagrangian + shield & 1.35M & PPO & no & yes & -0.273$^\circ$ & 12.6 & 8/10 \\
+GRPO + budget, no reference & 1.35M & GRPO & no & yes & -0.253 & 36.5 & 6/10 \\
+\midrule
+IMBANG & 0.2M & GRPO & no & yes & -0.263$^\circ$ & 18.5 & 6/10 \\
+IMBANG & 0.6M & GRPO & no & yes & -0.248 & 12.9 & 10/10 \\
+\textbf{IMBANG} & 1.35M & GRPO & no & yes & \textbf{-0.246} & \textbf{14.8} & 10/10 \\
+\;\;final checkpoint & 1.35M & GRPO & no & yes & -0.247 & 15.5 & 8/10 \\
+\midrule
+\;\;budget $\kappa=0.02$ & 1.35M & GRPO & no & yes & -0.251$^\circ$ & 10.0 & 10/10 \\
+\;\;budget $\kappa=0.10$ & 1.35M & GRPO & no & yes & -0.247 & 13.3 & 10/10 \\
+\;\;milder shift $u\sim\mathcal{U}(0.5,0.9)$ & 1.35M & GRPO & no & yes & -0.241 & 16.5 & 9/10 \\
+\bottomrule
+\end{tabular}}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Learn.: simulator windows used for learning. Budget: outage budget in training (sel.: Sentinel's own lowest-outage checkpoint selection). Test: seeds with severe-outage rate at most 0.05. $^\star$Better, $^\circ$worse than IMBANG (paired $t$-test, Holm-corrected over the twelve comparisons, $p<0.05$).}
+\end{table}

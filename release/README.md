@@ -104,7 +104,10 @@ The code predates the final name of the method. In file names and CSV columns, m
 | `grpo_vanilla` | plain GRPO |
 | `maxmc_only` | MaxMC curriculum without a budget |
 | `ppo` | PPO + shield with the same simulator budget |
-| `Sentinel` | Sentinel's released `best_benchmark` checkpoints |
+| `ppo_lag` | PPO-Lagrangian + shield (same outage budget and selection as IMBANG) |
+| `span_k02`, `span_k10`, `span_umild` | IMBANG with budget 0.02 / 0.10 / shift u ~ U(0.5, 0.9) |
+| `span@200k`, `span@600k` | IMBANG trained for 0.2M / 0.6M learning windows (`runs_rev/`) |
+| `Sentinel` | Sentinel's released `best_benchmark` checkpoints (`Sentinel-safety`: `best_safety`) |
 
 In the CSV files, `benchmark` is the composite score, `severe` is severe outages per 500 windows,
 `leakage` is the share of attack traffic delivered and `quality` is service quality.
@@ -126,6 +129,10 @@ In the CSV files, `benchmark` is the composite score, `severe` is severe outages
 | Simulated operator for ICMP floods | `results/human/` | `human_in_loop.py` | `supp_assets.py` |
 | Rule-tree fidelity, certified shield constants | `runs/inline/span/seed*/meta.json` | `train.py` | `supp_assets.py` |
 | Port check against Sentinel's published results | `results/reproduction.csv` | `diagnostics.py` | `supp_assets.py` |
+| Controls: equal budget, PPO-Lagrangian, Sentinel lowest-outage, final checkpoints, sensitivity | `results/revision/protocolB_by_seed.csv`, `results/full/` | `revision_eval.py protocolB` | `tnsm_assets.py` |
+| Outage decomposition (unavoidable vs mitigation-induced) | `results/revision/outage_decomposition_by_seed.csv` | `revision_eval.py decompose` | - |
+| Benign-load sensitivity | `results/revision/load_sensitivity_by_seed.csv` | `revision_eval.py load` | - |
+| Simulator-window accounting | `results/revision/window_count_span_{500,74}.json` | `count_windows.py` | - |
 
 ## Settings
 

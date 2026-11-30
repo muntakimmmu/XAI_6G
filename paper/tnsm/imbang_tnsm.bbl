@@ -150,20 +150,15 @@ W.~Nie, J.~Wu, J.~Liu, Z.~Li, Z.~Lin, Z.~Zijian, Y.~Fan, H.~Zheng, and J.-S.~R.
 J.~Yan, Y.~Li, Z.~Hu, Z.~Wang, G.~Cui, X.~Qu, Y.~Cheng, and Y.~Zhang,
   ``Learning to reason under off-policy guidance,'' arXiv:2504.14945, 2025.
 
-\bibitem{armor2026}
-K.~Huang, J.~Wu, J.~Lu, S.~Yang, C.~Ma, J.~Wu, X.~Wang, X.~He, G.~Wang, and
-  J.~Zhou, ``{ARMOR}: Stabilizing on-policy {LLM} {RL} with off-policy anchor
-  samples,'' arXiv:2607.10481, 2026.
-
-\bibitem{sentinelcode}
-A.~Alfatemi, ``sentinel-ddos: source code and paper-mode checkpoints for
-  {Sentinel},'' \url{https://github.com/AliAlfatemi/sentinel-ddos}, 2026,
-  released paper-mode run \texttt{20260523\_200520}.
-
 \bibitem{jiang2021robustplr}
 M.~Jiang, M.~Dennis, J.~Parker-Holder, J.~Foerster, E.~Grefenstette, and
   T.~Rockt{\"a}schel, ``Replay-guided adversarial environment design,'' in
   \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~34,
   2021.
+
+\bibitem{sentinelcode}
+A.~Alfatemi, ``sentinel-ddos: source code and paper-mode checkpoints for
+  {Sentinel},'' \url{https://github.com/AliAlfatemi/sentinel-ddos}, 2026,
+  paper-mode run \texttt{20260523\_200520}.
 
 \end{thebibliography}

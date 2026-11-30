@@ -1,0 +1,14 @@
+{
+  "method": "span",
+  "seed": 42,
+  "iters": 74,
+  "windows": {
+    "curriculum": 476800,
+    "learning": 198208,
+    "validation": 32000,
+    "shield tuning": 138000,
+    "rule distillation": 16000
+  },
+  "total": 861008,
+  "learning_reported": 198208
+}

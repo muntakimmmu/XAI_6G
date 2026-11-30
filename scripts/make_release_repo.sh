@@ -9,10 +9,11 @@ cd "$(dirname "$0")/.."
 SRC=$PWD
 DST=${1:-../imbang-ddos}
 METHODS="span span_nosafe span_cgrpo span_cgrpo_safe span_entropy span_abscost nscsd ppo grpo_vanilla maxmc_only
-         ref_teacher ref_fixed ref_random ref_safe_random"
+         ref_teacher ref_fixed ref_random ref_safe_random ppo_lag span_k02 span_k10 span_umild"
 SCRIPTS="train.py run_all.sh evaluate.py span_report.py cliff_probe.py intensity_sweep.py human_in_loop.py
          mechanism_probe.py diagnostics.py icc_assets.py nl_assets.py safe_member_check.py supp_assets.py
-         coml_assets.py tnsm_assets.py adaptive_attacker.py restoration_probe.py concept_example.py"
+         coml_assets.py tnsm_assets.py adaptive_attacker.py restoration_probe.py concept_example.py
+         revision_eval.py count_windows.py"
 
 mkdir -p "$DST"
 # keep an existing .git (so the repository can be updated in place), replace everything else
@@ -27,7 +28,8 @@ done
 chmod +x "$DST"/scripts/*.sh
 
 # results: merged ten-seed files only
-mkdir -p "$DST"/results/{full,human,ablation_ref}
+mkdir -p "$DST"/results/{full,human,ablation_ref,revision}
+cp results/revision/*.csv results/revision/*.json "$DST"/results/revision/
 cp results/full/*.csv results/full/*.md "$DST"/results/full/
 cp results/human/*.csv results/human/*.md "$DST"/results/human/
 cp results/ablation_ref/*.csv "$DST"/results/ablation_ref/
@@ -37,6 +39,8 @@ cp results/{reproduction.csv,headroom.csv,compute_timing_by_seed.csv,concept_exa
 cp results/{safe_member_check_upstream_by_seed.csv,restoration_probe_by_seed.csv,adaptive_attacker_by_seed.csv} "$DST"/results/
 
 for m in $METHODS; do cp -r runs/inline/$m "$DST"/runs/inline/; done
+# IMBANG at reduced learning budgets (0.2M and 0.6M windows), used by revision_eval.py
+for b in b200k b600k; do mkdir -p "$DST"/runs_rev/$b/inline; cp -r runs_rev/$b/inline/span "$DST"/runs_rev/$b/inline/; done
 
 cp release/README.md release/LICENSE release/CITATION.cff release/gitignore.txt "$DST"/
 mv "$DST"/gitignore.txt "$DST"/.gitignore
