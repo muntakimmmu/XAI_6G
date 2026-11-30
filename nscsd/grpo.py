@@ -94,6 +94,7 @@ class Config:
     # "fixed"   a state-independent conservative action (threshold 0.4, drop 0.1: PanicGuard's constants)
     # "random"  a uniformly random action
     # "teacher" an external expert: Sentinel's released policy for the same seed (reference-sample style)
+    # "safe+random" the IMBANG safe-side member plus a second, random-action member (replaces one policy sample)
     ref_member: str = "safe"
 
 
@@ -186,10 +187,12 @@ def train(cfg: Config, log=print):
             kw_rows = {}
             for j, (k, (lo, hi)) in enumerate(BOUNDS.items()):
                 kw_rows[k] = np.clip(stepper.shield_kw[k] + eps[:, j] * (hi - lo), lo, hi)
-        safe_rows, u_safe = np.zeros(n, bool), None
+        safe_rows, rand_rows, u_safe = np.zeros(n, bool), np.zeros(n, bool), None
         if cfg.safe_member:
             s_idx = cfg.G - 2 - (cfg.shield_probes if (cfg.shield and cfg.shield_discovery) else 0)
             safe_rows = member == s_idx
+            if cfg.ref_member == "safe+random":
+                rand_rows = member == s_idx - 1
             u_safe = rng.uniform(0.2, 0.8, n)
         elite_rows = np.zeros(n, bool)
         elites = {}
@@ -215,9 +218,13 @@ def train(cfg: Config, log=print):
                 el_thr[rows], el_focus[rows], el_drop[rows] = a
             thr, focus, drop = stepper.act(policy, obsG, elite_rows,
                                            (el_thr[elite_rows], el_focus[elite_rows], el_drop[elite_rows]))
-            if u_safe is not None and cfg.ref_member == "safe":  # CD never increases as drop falls / threshold rises
+            if u_safe is not None and cfg.ref_member in ("safe", "safe+random"):  # CD never increases as drop falls / threshold rises
                 drop = np.where(safe_rows, drop * u_safe, drop)
                 thr = np.where(safe_rows, thr + (1 - thr) * (1 - u_safe), thr)
+                if cfg.ref_member == "safe+random":
+                    drop = np.where(rand_rows, rng.uniform(0.01, 0.99, n), drop)
+                    thr = np.where(rand_rows, rng.uniform(0.01, 0.99, n), thr)
+                    focus = np.where(rand_rows, rng.integers(0, 3, n), focus)
             elif u_safe is not None and cfg.ref_member == "fixed":
                 drop = np.where(safe_rows, 0.1, drop)
                 thr = np.where(safe_rows, 0.4, thr)
@@ -256,7 +263,7 @@ def train(cfg: Config, log=print):
         span_rate = float((Csev.reshape(cfg.B, cfg.G).max(1) != Csev.reshape(cfg.B, cfg.G).min(1)).mean())
         if safe_rows.any():  # does the reference member restore the outage signal in cancelled groups?
             Cg, Sg = Csev.reshape(cfg.B, cfg.G), safe_rows.reshape(cfg.B, cfg.G)
-            Mg = ~(Sg | elite_rows.reshape(cfg.B, cfg.G))
+            Mg = ~(Sg | elite_rows.reshape(cfg.B, cfg.G) | rand_rows.reshape(cfg.B, cfg.G))
             lo = np.where(Mg, Cg, np.inf).min(1)
             hi = np.where(Mg, Cg, -np.inf).max(1)
             cancelled = (lo == hi) & (lo > 0)          # every policy member had the same, non-zero outage count
@@ -264,7 +271,7 @@ def train(cfg: Config, log=print):
             restored = cancelled & (ref_k < lo)        # the reference member avoided some of those outages
             restore_log.append((float(cancelled.mean()), float(restored.sum() / max(1, cancelled.sum()))))
         span_log.append(span_rate)
-        sev_log.append(float(Csev[~(elite_rows | safe_rows)].mean() / cfg.H))
+        sev_log.append(float(Csev[~(elite_rows | safe_rows | rand_rows)].mean() / cfg.H))
         if eps is not None:  # group-relative evolution-strategy direction for the shield
             probe_dir += (adv[probe_rows, None] * eps[probe_rows]).sum(0)
 
@@ -276,7 +283,7 @@ def train(cfg: Config, log=print):
         foc_t = torch.as_tensor(np.concatenate(A_focus), dtype=torch.long)
         drop_t = torch.as_tensor(np.concatenate(A_drop), dtype=torch.float32).clamp(1e-4, 1 - 1e-4)
         adv_t = torch.as_tensor(np.tile(adv, cfg.H), dtype=torch.float32)
-        is_el = torch.as_tensor(np.tile(elite_rows | safe_rows, cfg.H))
+        is_el = torch.as_tensor(np.tile(elite_rows | safe_rows | rand_rows, cfg.H))
         # elite actions may be deterministic extremes; soften them for the likelihood term
         thr_t = torch.where(is_el, thr_t.clamp(0.01, 0.99), thr_t)
         drop_t = torch.where(is_el, drop_t.clamp(0.01, 0.99), drop_t)

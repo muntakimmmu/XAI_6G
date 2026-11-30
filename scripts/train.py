@@ -52,6 +52,7 @@ VARIANTS = {
     "ref_fixed": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True, ref_member="fixed"),
     "ref_random": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True, ref_member="random"),
     "ref_teacher": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True, ref_member="teacher"),
+    "ref_safe_random": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True, ref_member="safe+random"),
 }
 
 
