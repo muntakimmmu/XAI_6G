@@ -14,6 +14,8 @@ Defenders (champion checkpoints with their certified shield constants, as in eva
   span@200k, span@600k               IMBANG trained for ~0.2M / ~0.6M simulator windows
   Sentinel@1.35M{,-safety,-final}    Sentinel retrained with its own code for 13,500 generations (1.35M
                                      learning windows, IMBANG's budget): best_benchmark, best_safety, final
+  Sentinel-retrained                 Sentinel retrained with its own code for its published 2,000 generations
+                                     (0.2M windows) on this machine: the same-machine control
 Writes results/revision/*.csv.
 """
 import json
@@ -145,7 +147,7 @@ def main():
         load_sensitivity(["Sentinel", "ppo", "span"]).to_csv(os.path.join(OUT, "load_sensitivity_by_seed.csv"), index=False)
     elif what == "sentinel_long":
         df = protocol_b(["Sentinel@1.35M", "Sentinel@1.35M-safety", "Sentinel@1.35M-final"])
-        chk = protocol_b(["Sentinel-retrained"], seeds=[42])
+        chk = protocol_b(["Sentinel-retrained"])
         pd.concat([df, chk]).to_csv(os.path.join(OUT, "sentinel_long_by_seed.csv"), index=False)
     print("wrote", OUT)
 

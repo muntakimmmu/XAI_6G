@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Resumable driver for Sentinel at IMBANG's learning budget (seed-level resume).
 #   bash scripts/sentinel_long_resume.sh
-# Jobs: Sentinel retrained at its published 2,000 generations (seed 42, a check against its release)
-# and at 13,500 generations (1.35M learning windows) for seeds 42-51. Sentinel's script cannot save
+# Jobs: Sentinel retrained at 13,500 generations (1.35M learning windows, IMBANG's budget) and at its
+# published 2,000 generations (0.2M windows), seeds 42-51. The 0.2M retrains are the same-machine
+# control: Sentinel's released run diverges from a retrain from generation 27 on (floating-point
+# differences between machines), so the budget effect is measured between retrains. Sentinel's script cannot save
 # its state mid-run, so an unfinished seed restarts from scratch; runs are deterministic, so the
 # result is the same. Each finished job writes DONE and is committed and pushed at once, so a fresh
 # machine (git pull of the branch) resumes with only the missing seeds.
@@ -38,5 +40,5 @@ Claude-Session: https://claude.ai/code/session_01LYhor7AU5c15tmH3K7mzvX"
   fi
 }
 export -f job; export D BR ROOT
-{ echo "check 2000 42"; for s in $(seq 42 51); do echo "long 13500 $s"; done; } | xargs -P 4 -L 1 bash -c 'job "$@"' _
+{ for s in $(seq 42 51); do echo "long 13500 $s"; done; for s in $(seq 42 51); do echo "check 2000 $s"; done; } | xargs -P 4 -L 1 bash -c 'job "$@"' _
 echo "ALL JOBS FINISHED"
