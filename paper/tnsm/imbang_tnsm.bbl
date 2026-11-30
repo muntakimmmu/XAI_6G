@@ -173,18 +173,13 @@ K.~Huang, J.~Wu, J.~Lu, S.~Yang, C.~Ma, J.~Wu, X.~Wang, X.~He, G.~Wang, and
 
 \bibitem{sentinelcode}
 A.~Alfatemi, ``sentinel-ddos: source code and paper-mode checkpoints for
-  {Sentinel},'' \url{https://github.com/AliAlfatemi/sentinel-ddos}, 2026, run
-  \texttt{run\_20260523\_200520\_paper}.
+  {Sentinel},'' \url{https://github.com/AliAlfatemi/sentinel-ddos}, 2026,
+  released paper-mode run \texttt{20260523\_200520}.
 
 \bibitem{jiang2021robustplr}
 M.~Jiang, M.~Dennis, J.~Parker-Holder, J.~Foerster, E.~Grefenstette, and
   T.~Rockt{\"a}schel, ``Replay-guided adversarial environment design,'' in
   \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~34,
   2021.
-
-\bibitem{jiang2021plr}
-M.~Jiang, E.~Grefenstette, and T.~Rockt{\"a}schel, ``Prioritized level
-  replay,'' in \emph{Proceedings of the 38th International Conference on
-  Machine Learning (ICML)}, ser. PMLR, vol. 139, 2021, pp. 4940--4950.
 
 \end{thebibliography}
