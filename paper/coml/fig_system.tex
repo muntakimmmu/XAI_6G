@@ -11,7 +11,7 @@
 \node[box, minimum width=10mm] (mec) at (6.35, 0) {MEC\\service};
 \node[ag, minimum width=19mm] (pol) at (5.55, 1.6) {IMBANG policy\\$\pi_\theta(a\,|\,\mathbf{o})$};
 \node[sy, minimum width=15mm] (sh) at (2.2, 1.6) {Symbolic\\shield $\mathcal{S}_\phi$};
-\node[tr, text width=58mm] (twin) at (2.75,-1.45) {Digital-twin training: $G$ forked rollouts per context with shared random numbers; $G{-}1$ policy members plus one \textbf{safe-side member}; outage budget $\lambda$; MaxMC levels.};
+\node[tr, text width=58mm] (twin) at (2.75,-1.45) {Training in simulation: $G$ forked rollouts per context share one traffic realisation; one slot holds the \textbf{safe-side member}; outage budget $\kappa$ priced by $\lambda$.};
 \draw[->] (ue.east) -- (gnb.west);
 \draw[->] (bot.east) -- (gnb.west);
 \draw[->] (gnb) -- node[above]{link $C$} (scr);
@@ -21,6 +21,6 @@
 \draw[->] (sh.south) |- node[pos=0.35, left]{$a^{\mathrm{safe}}_t$} ([xshift=-4mm]scr.north);
 \draw[->, dashed] (twin.east -| pol.south) ++(0,0.62) -- node[pos=0.15, right]{$\theta$} (pol.south);
 \end{tikzpicture}
-\caption{System model: shielded learned filtering in front of an edge service, trained in a digital twin.}
+\caption{System model after~\cite{alfatemi2026sentinel}: the policy proposes a filtering action from $\mathbf{o}_t$, the shield repairs it, and the scrubber applies it.}
 \label{fig:system}
 \end{figure}

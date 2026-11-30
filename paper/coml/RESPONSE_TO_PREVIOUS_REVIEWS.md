@@ -57,7 +57,7 @@ at a glance. The title now states the contribution.
 | M2 | Random reference member as good as the safe-side member | The contribution is reframed: any reference member restores the signal; the safe-side member adds a guarantee, validation reliability (9/10 vs 6/10) and the best quality. Table II adds test-time budget compliance (random and IMBANG both 10/10). |
 | M3 | No gain over C-GRPO in composite score | Stated in the contributions, Sec. IV-C and the conclusion; C-GRPO meets the budget in 3/10 validation and 7/10 test seeds. |
 | M4 | "Explains" overstated for correlational evidence | "Is consistent with"; Sec. III-A says the correlations are no proof and points to the ablation. |
-| M5 | Propositions oversold | Proposition 1 is introduced as elementary; Proposition 2 as a simple monotonicity result. |
+| M5 | Propositions oversold | Proposition 1 is called an elementary property in the abstract and contributions; Proposition 2 is labelled a simple monotonicity result. |
 | M6 | Fig. 2 described as a training group | The caption says it is a probe group from a budget-only checkpoint with an appended safe-side member, the first such group of 64. |
 | M7 | "Every scenario and every seed" imprecise | Higher seed-average score in all eight scenarios, higher scenario-average score on every seed, 77 of 80 scenario-seed pairs. |
 | M8 | 6G framing; simulator limits | Opening sentence and keywords no longer claim 6G; Sec. II states that the model is a window-level fluid abstraction without packets, transport dynamics or traces. |

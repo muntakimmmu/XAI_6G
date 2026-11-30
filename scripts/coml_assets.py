@@ -80,7 +80,7 @@ def table_main():
     hdr = " & ".join(["Sent.", "PPO", "IMB."] * 4)
     tex = r"""\begin{table*}[t]
 \centering
-\caption{Protocol B over Ten Seeds: Each Metric for Sentinel, PPO with IMBANG's Training Budget, and IMBANG}
+\caption{Eight Test Scenarios over Ten Seeds: Each Metric for Sentinel, PPO with IMBANG's Training Budget, and IMBANG}
 \label{tab:main}
 \setlength{\tabcolsep}{4.2pt}
 {%
@@ -192,7 +192,7 @@ def table_ablation():
             rows.append("\\midrule")
     tex = r"""\begin{table}[t]
 \centering
-\caption{What Fills the Reference Slot? (Ten Seeds, Protocol B)}
+\caption{What Fills the Reference Slot? (Ten Seeds, Eight Test Scenarios)}
 \label{tab:ablation}
 \setlength{\tabcolsep}{2pt}
 \resizebox{\columnwidth}{!}{%
