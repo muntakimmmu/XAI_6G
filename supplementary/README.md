@@ -104,6 +104,7 @@ python scripts/icc_assets.py      # Fig. S6 -> paper/icc/figures/
 python scripts/concept_example.py --plot   # Fig. 2 -> paper/coml/figures/
 python scripts/nl_assets.py       # Figs. S1, S4 -> paper/nl/figures/
 python scripts/coml_assets.py     # Tables I-III of the letter -> paper/coml/
+python scripts/tnsm_assets.py     # tables and figures of the TNSM version -> paper/tnsm/
 python scripts/supp_assets.py     # Tables S1-S22, Figs. S2, S3, S5 -> paper/coml/supp/
 ```
 

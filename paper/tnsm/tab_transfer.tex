@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\caption{Generalisation: Composite Score (Severe Outages / 500)}
+\label{tab:transfer}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Test condition & Sentinel & C-GRPO & IMBANG \\
+\midrule
+Held-out stress tests (4) & -0.263 (25) & -0.210 (22) & -0.210$^\star$ (13) \\
+Unseen ICMP floods & -0.474 (5) & -0.474 (23) & -0.458 (18) \\
+Sentinel's trained attackers & -0.332 (25) & -0.262 (21) & -0.265 (6) \\
+Red team (worst scenario) & -1.071 (360) & -0.804 (156) & -0.716$^\star$ (68) \\
+Learned attacker (best response) & -1.040 (302) & -1.084 (335) & -1.058 (310) \\
+\bottomrule
+\end{tabular}}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize $^\star$IMBANG better, $^\circ$worse than Sentinel (paired $t$-test over ten seeds, Holm-corrected over the five tests, $p<0.05$).}
+\end{table}

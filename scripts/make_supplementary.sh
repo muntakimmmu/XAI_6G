@@ -16,7 +16,7 @@ METHODS="span span_nosafe span_cgrpo span_cgrpo_safe span_entropy span_abscost n
          ref_teacher ref_fixed ref_random ref_safe_random"
 SCRIPTS="train.py run_all.sh evaluate.py span_report.py cliff_probe.py intensity_sweep.py human_in_loop.py
          mechanism_probe.py diagnostics.py icc_assets.py nl_assets.py safe_member_check.py supp_assets.py
-         coml_assets.py adaptive_attacker.py restoration_probe.py concept_example.py"
+         coml_assets.py tnsm_assets.py adaptive_attacker.py restoration_probe.py concept_example.py"
 
 mkdir -p "$STAGE"/{scripts,results,runs/inline,reference_figures}
 cp supplementary/README.md NOTICE requirements.txt "$STAGE"/

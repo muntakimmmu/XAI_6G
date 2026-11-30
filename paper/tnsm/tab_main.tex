@@ -1,0 +1,29 @@
+\begin{table*}[t]
+\centering
+\caption{Eight Test Scenarios over Ten Seeds: Each Metric for Sentinel, PPO with IMBANG's Training Budget, and IMBANG}
+\label{tab:main}
+\setlength{\tabcolsep}{4.2pt}
+{%
+\begin{tabular}{@{}lcccccccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{Composite score $\uparrow$} & \multicolumn{3}{c}{Severe outages / 500 $\downarrow$} & \multicolumn{3}{c}{Leakage $\downarrow$} & \multicolumn{3}{c}{Service quality $\uparrow$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(l){11-13}
+Scenario & Sent. & PPO & IMB. & Sent. & PPO & IMB. & Sent. & PPO & IMB. & Sent. & PPO & IMB. \\
+\midrule
+Mild & 0.009 & 0.008 & 0.040$^\star$$^\dagger$ & 0.0 & 0.0 & 0.0 & 0.983 & 0.986 & 0.941$^\star$$^\dagger$ & 0.991 & 0.994 & 0.981$^\circ$ \\
+Strong & -0.746 & -0.647 & -0.583$^\star$$^\dagger$ & 155.2 & 83.4 & 38.9$^\dagger$ & 0.852 & 0.829 & 0.814 & 0.511 & 0.516 & 0.520$^\dagger$ \\
+Chaos/flash & -0.169 & -0.150 & -0.123$^\star$$^\dagger$ & 14.1 & 10.6 & 10.7 & 0.908 & 0.899 & 0.870$^\star$$^\dagger$ & 0.837 & 0.842 & 0.838 \\
+ICMP$^\ddagger$ & -0.474 & -0.467 & -0.458$^\dagger$ & 4.6 & 3.7 & 18.0 & 0.748 & 0.742 & 0.716 & 0.529 & 0.528 & 0.526 \\
+Pulsing$^\ast$ & -0.303 & -0.250 & -0.225$^\star$$^\dagger$ & 60.5 & 27.9 & 16.1$^\dagger$ & 0.877 & 0.858 & 0.847 & 0.759 & 0.761 & 0.763$^\dagger$ \\
+Polymorphic$^\ast$ & -0.454 & -0.442 & -0.430$^\star$$^\dagger$ & 14.9 & 10.5 & 14.2 & 0.905 & 0.902 & 0.890 & 0.657 & 0.660 & 0.662 \\
+Boundary$^\ast$ & 0.003 & 0.017 & 0.071$^\star$$^\dagger$ & 0.0 & 0.0 & 0.0 & 0.908 & 0.905 & 0.835$^\star$$^\dagger$ & 0.914 & 0.922 & 0.907$^\circ$ \\
+ICMP-chaos$^\ast$ & -0.299 & -0.276 & -0.257$^\star$$^\dagger$ & 25.4 & 21.1 & 20.9 & 0.829 & 0.816 & 0.800 & 0.710 & 0.714 & 0.715$^\dagger$ \\
+\midrule
+Mean & -0.304 & -0.276 & -0.246 & 34.4 & 19.6 & 14.8 & 0.876 & 0.867 & 0.839 & 0.738 & 0.742 & 0.739 \\
+95\% CI & $\pm$0.014 & $\pm$0.006 & $\pm$0.009 & $\pm$9.5 & $\pm$6.8 & $\pm$3.3 & $\pm$0.013 & $\pm$0.008 & $\pm$0.013 & $\pm$0.003 & $\pm$0.002 & $\pm$0.003 \\
+\bottomrule
+\end{tabular}}
+
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize $^\ddagger$Attack family never seen in training. $^\ast$Held-out stress test. IMBANG against PPO: $^\star$better, $^\circ$worse; IMBANG against Sentinel: $^\dagger$better (paired $t$-tests over ten seeds, Holm-corrected over the eight scenarios, $p<0.05$). Leakage $=1-$ share of attack traffic removed.}
+\end{table*}

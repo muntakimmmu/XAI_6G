@@ -1,0 +1,29 @@
+\begin{table}[t]
+\centering
+\caption{What Fills the Reference Slot? (Ten Seeds, Eight Test Scenarios)}
+\label{tab:ablation}
+\setlength{\tabcolsep}{2pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & & & & & & \multicolumn{2}{c}{Budget met} \\
+\cmidrule(l){7-8}
+Method & Comp. $\uparrow$ & Severe $\downarrow$ & Leak. $\downarrow$ & Quality $\uparrow$ & Worst $\uparrow$ & Val. & Test \\
+\midrule
+Adaptive heuristic~\cite{alfatemi2026sentinel} & -0.342$^\circ$ & 14.5 & 0.969$^\circ$ & 0.766$^\star$ & -0.71 & -- & 10/10 \\
+Sentinel~\cite{alfatemi2026sentinel} & -0.304$^\circ$ & 34.4$^\circ$ & 0.876$^\circ$ & 0.738 & -1.07 & -- & 2/10 \\
+PPO + shield (same budget) & -0.276$^\circ$ & 19.6 & 0.867$^\circ$ & 0.742 & -0.79 & -- & 6/10 \\
+C-GRPO~\cite{girgis2026cgrpo} & -0.248 & 26.6 & 0.820 & 0.731$^\circ$ & -0.80 & 3/10 & 7/10 \\
+\midrule
+GRPO + budget, no reference & -0.253 & 36.5 & 0.812 & 0.729$^\circ$ & -0.87 & 1/10 & 6/10 \\
+\;\;+ expert teacher (Sentinel) & -0.249 & 22.5 & 0.827 & 0.733$^\circ$ & -0.81 & 3/10 & 8/10 \\
+\;\;+ fixed conservative action & -0.255 & 20.4 & 0.839 & 0.736 & -0.84 & 5/10 & 6/10 \\
+\;\;+ random action & -0.241 & 14.4 & 0.828 & 0.734$^\circ$ & -0.70 & 6/10 & 10/10 \\
+\;\;+ safe-side and random & -0.248 & 12.6 & 0.844 & 0.740 & -0.70 & 9/10 & 10/10 \\
+\;\;+ safe-side member (\textbf{IMBANG}) & \textbf{-0.246} & \textbf{14.8} & \textbf{0.839} & \textbf{0.739} & -0.72 & 9/10 & 10/10 \\
+\bottomrule
+\end{tabular}}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize C-GRPO and the rows below the line share the outage budget, curriculum and shield tuning. Worst: red-team worst case. Budget met: seeds whose outage rate is at most $\kappa$ on the validation battery used in training (Val.) and on the eight test scenarios (Test). $^\star$Better, $^\circ$worse than IMBANG (paired $t$-test, Holm-corrected over the nine comparisons, $p<0.05$).}
+\end{table}

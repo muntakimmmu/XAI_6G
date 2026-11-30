@@ -1,0 +1,348 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+\input{numbers.tex}
+
+\begin{document}
+
+\title{IMBANG: Outage-Constrained Group-Relative Policy Optimisation for Shielded DDoS Mitigation at the Network Edge}
+
+\author{Muntakimur~Rahaman, Azwan~Mahmud, and~Abdellah~Chehri%
+\thanks{(Corresponding author: Azwan Mahmud.)}%
+\thanks{M. Rahaman and A. Mahmud are with the Faculty of Artificial Intelligence and Engineering, Multimedia University, Cyberjaya 63100, Selangor, Malaysia (e-mail: muntakimur.rahaman@student.mmu.edu.my; azwan.mahmud@mmu.edu.my).}%
+\thanks{A. Chehri is with the Department of Mathematics and Computer Science, Royal Military College of Canada, Kingston, ON K7K 7B4, Canada (e-mail: abdellah.chehri@rmc-cmr.ca).}}
+
+\markboth{IEEE Transactions on Network and Service Management}{Rahaman \MakeLowercase{\textit{et al.}}: IMBANG: Outage-Constrained GRPO for Shielded DDoS Mitigation}
+
+\maketitle
+
+\begin{abstract}
+Learned DDoS mitigation at the network edge must remove attack traffic without cutting off legitimate users. Sentinel, a recent neuro-symbolic framework, trains a shielded PPO defender against a co-evolving attacker, but its training degrades late and severe outages persist under heavy floods. Critic-free Group Relative Policy Optimization (GRPO) needs neither a value network nor a learned opponent, yet we show that it silently drops outage constraints: when every rollout in a group suffers the same number of outages, group centring cancels the outage penalty, whatever its price. We make three contributions. First, we state this cancellation for any group-centred advantage and trace it to the outage cliff of overloaded links across 80 trained checkpoints. Second, we propose IMBANG, which reserves one group slot for a safe-side member, a gentler copy of the policy's own action that is no less safe under three stated assumptions, and couples it with an outage budget. Third, over ten seeds and three evaluation protocols, IMBANG scores higher than PPO trained with the same budget in seven of eight scenarios and than Sentinel in all eight, meets a 5\% outage budget on every test seed, and distils into auditable rule trees.
+\end{abstract}
+
+\begin{IEEEkeywords}
+DDoS mitigation, network and service management, safe reinforcement learning, group-relative policy optimisation, neuro-symbolic control, edge computing.
+\end{IEEEkeywords}
+
+% ===========================================================================
+\section{Introduction}
+\label{sec:intro}
+% ===========================================================================
+\IEEEPARstart{D}{istributed} denial-of-service (DDoS) floods remain one of the most direct threats to service availability, and operators increasingly expect mitigation at the network edge to run in closed loop, without waiting for a human~\cite{benzaid2020zsm,liyanage2023oran}. Closed-loop mitigation has two failure modes. A filter that is too weak lets the flood through; a filter that is too aggressive drops legitimate users and causes the very outage it should prevent. An operator therefore cares less about the average amount of attack traffic removed than about how often service collapses.
+
+Reinforcement learning (RL) is a natural fit for this sequential trade-off and has been applied to throttling, per-host dropping and SDN flow control~\cite{malialis2015distributed,simpson2020perhost,liu2018drlddos,akbari2020atmos}. The most advanced recent design, Sentinel~\cite{alfatemi2026sentinel}, trains a Proximal Policy Optimization (PPO)~\cite{schulman2017ppo} defender against a co-evolving attacker, behind a symbolic shield that repairs unsafe actions~\cite{alshiekh2018shielding}. Its authors report two problems that motivate this work: training deteriorates late in every seed, and severe outages persist under heavy floods.
+
+Two challenges stand out. \emph{(C1) Stability without an opponent.} Co-evolution needs a learned attacker and a critic, both of which add moving parts that a network operator must tune and trust. Group Relative Policy Optimization (GRPO)~\cite{shao2024deepseekmath} removes both: it compares several rollouts started from one state and sharing one traffic realisation~\cite{ng2000pegasus}, and uses their relative returns as the advantage. \emph{(C2) Keeping an outage constraint active.} We find that GRPO defenders leak less attack traffic than Sentinel but cause \emph{more} severe outages. The reason is structural: GRPO judges each rollout only relative to its group, so a cost that every member pays equally disappears from the update. On an overloaded link this is common, because the whole group crosses the outage threshold together. Raising the price of an outage then changes nothing.
+
+In this paper we address both challenges. We keep GRPO's critic-free, opponent-free training and restore the outage constraint by changing what fills one slot of each group. The resulting method, IMBANG\footnote{Interpretable, Monotone-safe, Budgeted, Adversary-free, Neuro-symbolic GRPO.}, is summarised in Fig.~\ref{fig:framework}. Our contributions are:
+\begin{enumerate}
+\item \emph{Diagnosis.} We state an elementary but consequential property of group-relative training: group centring cancels any constraint cost shared by a whole group, including the channel-wise form of Constrained GRPO (C-GRPO)~\cite{girgis2026cgrpo}. On 80 trained checkpoints, the evidence is consistent with this cancellation as the cause of the outages of GRPO defenders (Section~\ref{sec:cancel}).
+\item \emph{Method.} We show that any reference member placed in one group slot restores the outage signal, and propose a \emph{safe-side member}: a gentler copy of the policy's own action, no less safe than the policy under three stated assumptions, that adds no rollouts. Together with an outage budget enforced by dual ascent and feasibility-first model selection, it forms IMBANG (Section~\ref{sec:method}).
+\item \emph{Evaluation.} Against Sentinel's ten released checkpoints, PPO trained with the same simulator budget, and C-GRPO, under Sentinel's scenarios, four held-out stress tests, Sentinel's own attackers, a red team and a learned best-response attacker, IMBANG more than halves Sentinel's severe outages and meets the budget on every test seed. An ablation of the reference slot separates what any reference member provides from what the safe-side construction adds (Section~\ref{sec:results}).
+\item \emph{Operability.} Training takes 2.6 minutes on one CPU core, the deployed actor decides in 0.24\,ms, and depth-4 decision trees distilled from it reproduce its filtering focus with 99.8\% accuracy. Code, per-seed results and trained checkpoints accompany the paper.
+\end{enumerate}
+
+The rest of the paper is organised as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:system} presents the system and threat model and states the problem. Section~\ref{sec:cancel} explains why GRPO loses the outage constraint, and Section~\ref{sec:method} describes IMBANG. Sections~\ref{sec:setup} and~\ref{sec:results} give the experimental setup and results, Section~\ref{sec:discussion} discusses findings and limitations, and Section~\ref{sec:conclusion} concludes.
+
+\input{fig_framework.tex}
+
+% ===========================================================================
+\section{Related Work}
+\label{sec:related}
+% ===========================================================================
+\subsection{Learning-Based DDoS Detection and Mitigation}
+Learning-based DDoS defence first targeted detection. LUCID~\cite{doriguzzi2020lucid} classifies flows with a lightweight convolutional network suited to edge hardware, and explains its decisions through kernel activations. Detection alone, however, leaves open how to act. Hasan et al.~\cite{hasan2026detection} bridge this gap in 5G cores: calibrated classifier outputs and SHAP-based severity scores select one of three graduated actions, with thresholds chosen to minimise terminations of benign users. At the edge, several recent works optimise the mitigation decision itself. Luo et al.~\cite{luo2026uedos} use an improved deep deterministic policy gradient to spread edge-server load under uncertainty in processing capacity and latency, without an explicit detector. Wang et al.~\cite{wang2026qedm} and Pan et al.~\cite{pan2026fedm} formulate edge DDoS mitigation as potential games whose Nash equilibria ensure users' quality of experience and load fairness, respectively.
+
+RL-based traffic filtering is closest to our setting. Early work applied multi-agent RL to router throttling~\cite{malialis2015distributed}, deep RL to SDN flow mitigation~\cite{liu2018drlddos,akbari2020atmos} and direct-control RL to per-host dropping~\cite{simpson2020perhost}; surveys cover the wider field~\cite{nguyen2023drlcyber}. Robustness to an adaptive opponent is a recurring concern. Hammar and Stadler~\cite{hammar2024intrusion} learn intrusion responses against a dynamic attacker by self-play in an optimal stopping game, and Sentinel~\cite{alfatemi2026sentinel} co-evolves a PPO defender with an attacker behind a symbolic shield, with a Hall-of-Fame of past attackers to limit forgetting. IMBANG keeps Sentinel's simulator, shield and scenarios, but replaces co-evolution with critic-free group-relative training and makes the outage constraint explicit.
+
+\subsection{Safe and Constrained RL in Networking}
+Constrained Markov decision processes are the standard way to encode service-level requirements in RL~\cite{garcia2015saferl}. Lagrangian methods such as Constrained Policy Optimization (CPO)~\cite{achiam2017cpo} and Lagrangian actor--critic methods for network slicing~\cite{xu2021constrained} estimate the constraint through a learned cost critic. Shielding~\cite{alshiekh2018shielding,konighofer2021online} instead enforces hard rules at run time; Sentinel's shield is of this kind and prevents some, but not all, outages, because an outage often results from a combination of actions that no single rule forbids. Our approach is complementary: the shield stays in place, and the outage budget acts through the training signal without a cost critic. Policy distillation into decision trees~\cite{bastani2018viper} lets operators audit the result.
+
+\subsection{Group-Relative Optimisation and Its Failure Modes}
+GRPO~\cite{shao2024deepseekmath} estimates advantages by centring and scaling returns within a group of rollouts from the same start. When all members receive the same reward, the advantage vanishes; in binary-reward language-model training this causes gradient starvation, which motivates dynamic sampling and related fixes~\cite{yu2025dapo,nie2026starvation}. C-GRPO~\cite{girgis2026cgrpo} adds constraints by normalising the cost channel separately, which still yields no cost signal when the cost has no variance within a group. Reference-sample methods insert expert or off-policy rollouts into groups~\cite{yan2025luffy,armor2026}; they restore a signal only when the reference itself avoids the violation. To our knowledge, no prior work constructs the reference member from the policy's own action so that it is guaranteed not to be less safe. Table~\ref{tab:related} positions IMBANG against the closest works.
+
+\begin{table*}[t]
+\centering
+\caption{Positioning Against the Closest Works on Learned DDoS Defence}
+\label{tab:related}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+Work & Problem & Decision method & Adaptive adversary in training & How service impact enters & Interpretability / guarantee \\
+\midrule
+LUCID~\cite{doriguzzi2020lucid} & DDoS detection & CNN flow classifier & no & -- (detection only) & kernel-activation analysis \\
+Hasan et al.~\cite{hasan2026detection} & closed-loop DDoS management in 5G & calibrated classifier, severity thresholds & no & thresholds minimise benign terminations & SHAP-based severity score \\
+Luo et al.~\cite{luo2026uedos} & edge DDoS mitigation under uncertainty & improved DDPG & no & service latency in the objective & -- \\
+Wang et al.~\cite{wang2026qedm}, Pan et al.~\cite{pan2026fedm} & edge DDoS mitigation in MEC & potential games, best response & no & QoE guarantee / load fairness & Nash equilibrium \\
+Hammar and Stadler~\cite{hammar2024intrusion} & intrusion response & self-play RL, optimal stopping & yes (self-play) & cost of responses & threshold structure \\
+Sentinel~\cite{alfatemi2026sentinel} & edge DDoS filtering & PPO with critic, symbolic shield & yes (co-evolution) & shaped reward, shield rules & shield; rule crystallisation \\
+\textbf{IMBANG} (ours) & edge DDoS filtering & critic-free GRPO, symbolic shield & no & explicit outage budget, safe-side member & no-less-safe member (Prop.~\ref{prop:safe}); rule trees \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ===========================================================================
+\section{System Model, Threat Model and Problem}
+\label{sec:system}
+% ===========================================================================
+We adopt Sentinel's system model unchanged~\cite{alfatemi2026sentinel,sentinelcode}, so that our results are directly comparable with its released checkpoints.
+
+\subsection{Network and Traffic}
+User equipment and a botnet share a gNB/UPF link of capacity $C=1000$ units per control window, which feeds an edge scrubber in front of an MEC service (Fig.~\ref{fig:framework}a). Benign traffic is $L_t\sim\mathrm{Poisson}(300)$; during a flash crowd it is multiplied by a factor drawn from $\mathcal{U}(2.5,4)$. An attack has a family $k_t\in\{\text{SYN},\text{UDP},\text{HTTP},\text{ICMP},\text{mixed}\}$, an intensity $i_t\in[0,1]$ and a mutation level $m_t\in[0,1]$ that weakens filter matching. Its volume is $A_t=1.5\,C\,i_t$, so a full-intensity flood alone exceeds the link by half.
+
+\subsection{Defender, Observations and Actions}
+In each window the defender observes twelve aggregate indicators $\mathbf{o}_t\in[0,1]^{12}$ of the served traffic: packet rate, byte rate, link utilisation, four protocol shares, three traffic entropies, a flow count and a queue-overflow flag. It sets a load threshold $\tau_t\in(0,1)$, a filtering focus $f_t\in\{\mathrm{SrcIP},\mathrm{Proto},\mathrm{Size}\}$ and a drop probability $d_t\in(0,1)$. Only load above the threshold is filtered; the share of offered load exposed to filtering is $\alpha_t(\tau)=[1-C\tau/(L_t+A_t)]^+$. The protocol shares and entropies depend on how much attack traffic was served, so the observation depends on past actions.
+
+\subsection{Symbolic Shield}
+Before an action is applied, Sentinel's shield $\mathcal{S}_\phi$ checks it against eleven operator rules. Two PanicGuard rules cap $d_t\le0.1$ and raise $\tau_t\ge0.4$ when utilisation is below 0.6; spoofing and protocol-anomaly guards redirect the focus; three ICMP overrides set protocol focus, $d_t\ge0.5$ and $\tau_t\le0.5$ when ICMP exceeds 30\% of the traffic on a busy link; and a final cap keeps $d_t\le0.95$. Every rule that changes $d$ or $\tau$ is a clamp $\min\{\cdot,c\}$ or $\max\{\cdot,c\}$ whose trigger depends only on $\mathbf{o}_t$ and the proposed focus. IMBANG may retune the three PanicGuard constants $\phi$ under a certificate (Section~\ref{sec:shieldtune}); all other constants stay as in Sentinel.
+
+\subsection{Service Model and Operator Score}
+Let $\eta_{kf}\in[0,0.9]$ be how well focus $f$ matches family $k$ (e.g. 0.9 for Proto against UDP floods) and $\eta_t=\eta_{k_tf_t}(1-m_t/2)$. In an attacked window the shares of benign traffic lost (clipped at 1) and served are
+\begin{align}
+\mathrm{CD}_t &= 0.4\,d_t(1-\eta_t)\,\alpha_t(\tau_t) + 0.2\,[L_t-C\tau_t]^+/L_t , \label{eq:cd}\\
+\mathrm{SQ}_t &= \rho_t(1-\mathrm{CD}_t),\qquad \rho_t=\min\{1,C/(L_t+A_t)\}, \label{eq:sq}
+\end{align}
+and the leakage, the share of attack traffic delivered, is $\mathrm{leak}_t=1-\min\{1,\eta_t d_t\alpha_t(\tau_t)\}$. A window with $\mathrm{SQ}_t<0.5$ is a \emph{severe outage}. The operator scores each window with Sentinel's composite benchmark
+\begin{equation}
+b_t=\mathrm{SQ}_t-\mathrm{leak}_t-0.5\,\mathbf{1}[\mathrm{SQ}_t<0.5]-0.25\,\mathbf{1}[\mathrm{SQ}_t<0.75].
+\label{eq:score}
+\end{equation}
+Outages are penalised steeply: serving 60\% of users while leaking 80\% scores $-0.45$, but an outage ($\mathrm{SQ}=0.45$) with 60\% leakage scores $-0.90$.
+
+\subsection{Threat Model}
+The attacker controls the family, intensity, mutation and timing of the flood, but not the link, the scrubber or the defender. Training uses SYN, UDP, HTTP and mixed floods; ICMP floods are withheld from training and model selection and appear only at test time. We evaluate against stationary scenario mixes, pulsing and polymorphic floods, the attackers that Sentinel co-trained with each of its defenders, a red team that searches the scenario space, and a PPO attacker trained from scratch against each frozen defender (Section~\ref{sec:setup}).
+
+\subsection{Problem Statement}
+The defender seeks a policy $\pi_\theta$ that solves
+\begin{equation}
+\max_\theta\ \mathbb{E}_{\pi_\theta}\Big[\textstyle\sum_t b_t\Big]\quad\text{s.t.}\quad \sigma(\pi_\theta)\le\kappa=0.05 ,
+\label{eq:cpomdp}
+\end{equation}
+where $\sigma$ is the severe-outage rate on the operator's validation scenarios. The budget $\kappa$ makes the operator's availability requirement explicit instead of leaving it implicit in reward weights. Equations~\eqref{eq:cd}--\eqref{eq:score} and the shield are taken from~\cite{alfatemi2026sentinel}; the budget, the analysis of Section~\ref{sec:cancel} and the method of Section~\ref{sec:method} are new. The model is a window-level fluid abstraction with one bottleneck; it has no packets, transport dynamics or real traces, and all results are simulation results.
+
+% ===========================================================================
+\section{Why Group-Relative Training Loses the Outage Constraint}
+\label{sec:cancel}
+% ===========================================================================
+\subsection{GRPO for Traffic Control}
+GRPO copies a training context into $G$ members that replay the same traffic for $H$ windows and differ only in their actions. Member $g$ collects the objective $O_g=\sum_h b_h$ and the outage count $K_g=\sum_h\mathbf{1}[\mathrm{SQ}_h<0.5]$. With a Lagrange multiplier $\lambda\ge0$, its return and group-normalised advantage are
+\begin{equation}
+R_g=O_g-\lambda K_g,\qquad \hat A_g=(R_g-\bar R)/s_R ,
+\label{eq:adv}
+\end{equation}
+where $\bar R$ and $s_R$ are the group mean and standard deviation, and $\hat A_g:=0$ when $s_R=0$. The advantages replace a learned critic in a clipped surrogate objective~\cite{schulman2017ppo}.
+
+\subsection{Constraint Cancellation}
+\begin{proposition}\label{prop:cancel}
+Let $K_g$ be any per-member cost and let the advantage be unchanged by adding one constant to all returns of a group. If $K_g\equiv K$ in a group, then $\hat A_g$ does not depend on $\lambda$. This covers~\eqref{eq:adv} and the channel-wise form $\hat A_g=\mathrm{z}(O)_g-\lambda\,\mathrm{z}(K)_g$ of C-GRPO~\cite{girgis2026cgrpo}, with $\mathrm{z}(K)_g:=0$ when $s_K=0$.
+\end{proposition}
+\begin{proof}
+If $K_g\equiv K$, then $\bar R=\bar O-\lambda K$, so $R_g-\bar R=O_g-\bar O$ for every $g$. The deviations coincide, so $s_R=s_O$ and $\hat A_g=(O_g-\bar O)/s_O$, which does not contain $\lambda$. For the channel-wise form, $K_g\equiv K$ gives $s_K=0$, hence $\mathrm{z}(K)\equiv0$.
+\end{proof}
+
+The proposition is elementary, but it decides whether a constraint can act at all: in such a group the policy-gradient estimate is identical for every value of $\lambda$. It applies to any group-relative training with a threshold-type cost, such as outages or SLA violations. An \emph{uncentred} cost term, $\hat A_g-\lambda(K_g/H-\kappa)$, survives the centring but adds the same value to every member of such a group, so it shifts all sampled actions alike instead of pointing towards safer ones. The constraint therefore acts only through groups whose members differ in outage count; we call their share the \emph{span rate}.
+
+Fig.~\ref{fig:concept} shows a concrete case. A trained GRPO checkpoint with an outage budget but no reference member (seed 43) is forked into seven members from one polymorphic-flood state. All seven suffer one severe outage, and their advantages are the same for every $\lambda$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/concept.pdf}
+\caption{A probe group from a trained GRPO checkpoint with budget but no reference member (seed 43, polymorphic flood; first such group of 64), with a safe-side member appended. (a) Severe outages per member. (b) Without the safe-side member, $\hat A_g$ ignores $\lambda$ (Proposition~\ref{prop:cancel}); (c) with it, raising $\lambda$ favours the safer action.}
+\label{fig:concept}
+\end{figure}
+
+\subsection{Why Overload Makes Cancellation Common}
+Under a full flood, $\rho_t\approx1000/1800=0.56$, so even perfect filtering cannot lift service quality above 0.56, and a collateral damage of only about 0.10 already causes a severe outage. As GRPO sharpens its policy, the spread of sampled drop probabilities shrinks, whole groups cross this cliff together, and only the continuous leakage term steers the update. The policy learns to filter harder, which removes more attack traffic and causes more outages.
+
+Fig.~\ref{fig:mech} tests this on 80 checkpoints (ten seeds each of six GRPO variants, PPO and Sentinel), each forked into groups under full-intensity floods. The span rate grows with the within-group spread of the sampled drop probability (Pearson $r=0.91$), and the outage rate falls as the span rate grows ($r=-0.61$). Plain GRPO samples drop probabilities with a spread of only 0.05 and is in a severe outage in 76\% of overload windows. These correlations are consistent with cancellation as the cause, but do not prove it; Section~\ref{sec:rq2} tests it by intervention.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/mechanism.pdf}
+\caption{Constraint cancellation under full-intensity floods: 80 trained checkpoints (8 methods $\times$ 10 seeds), forked into groups of $G=8$ sharing traffic. (a) Span rate against the within-group spread of the sampled drop probability. (b) Severe-outage rate against span rate.}
+\label{fig:mech}
+\end{figure}
+
+% ===========================================================================
+\section{The IMBANG Method}
+\label{sec:method}
+% ===========================================================================
+\subsection{Design Principles}
+Three principles guide the design. (P1) \emph{Keep the group informative about outages}: some member should differ from the others in outage count exactly where a different action would avoid an outage. (P2) \emph{Never teach unsafe behaviour}: whatever fills that slot must not be less safe than the policy, because the policy imitates it when it outperforms its group. (P3) \emph{Add no cost}: the slot should replace a rollout, not add one, and use no critic, opponent or expert. An expert teacher violates P2 when it fails in the same overload states as the policy, and a random action violates P2 in a large share of groups (Section~\ref{sec:rq2}). The safe-side member satisfies all three.
+
+\subsection{The Safe-Side Member}
+\label{sec:safe}
+IMBANG reserves one group slot for a \emph{safe-side member}. In every window it takes a policy sample $(\tau,f,d)$, draws $u\sim\mathcal{U}(0.2,0.8)$ once per rollout, and executes
+\begin{equation}
+\tilde d=u\,d,\qquad \tilde\tau=\tau+(1-u)(1-\tau),\qquad \tilde f=f :
+\label{eq:safeside}
+\end{equation}
+it filters less, along the policy's own choice. Its guarantee rests on three assumptions, not on a fallback policy:
+\begin{itemize}
+\item[A1] collateral damage is non-decreasing in $d$ and non-increasing in $\tau$ for a fixed focus, as in~\eqref{eq:cd};
+\item[A2] every shield rule that changes $d$ or $\tau$ clamps it with $\min$ or $\max$, triggered by $(\mathbf{o}_t,f)$ only, and focus rules depend on $(\mathbf{o}_t,f)$ only;
+\item[A3] congestion $\rho_t$ depends on the offered load, not on the action.
+\end{itemize}
+
+\begin{proposition}\label{prop:safe}
+Under A1--A3, for the same observation and traffic in a window, the safe-side member's collateral damage after shielding never exceeds the policy member's, and its service quality is never lower. Hence it is in a severe outage only if the policy member is.
+\end{proposition}
+\begin{proof}
+(i) Since $u\in[0,1]$ and $\tau\le1$, $\tilde d\le d$ and $\tilde\tau\ge\tau$. (ii) By A2 both members leave the shield with the same focus $f'$; the clamps on $d$ and on $\tau$ and their compositions are non-decreasing maps, so $\mathcal{S}(\tilde d)\le\mathcal{S}(d)$ and $\mathcal{S}(\tilde\tau)\ge\mathcal{S}(\tau)$. (iii) With the same family, mutation and $f'$, both members have the same $\eta_t$. By A1, \eqref{eq:cd} is non-decreasing in $d$ and non-increasing in $\tau$, and clipping at 1 preserves this, so $\widetilde{\mathrm{CD}}_t\le\mathrm{CD}_t$. By A3, $\rho_t$ is common to both, so $\widetilde{\mathrm{SQ}}_t=\rho_t(1-\widetilde{\mathrm{CD}}_t)\ge\mathrm{SQ}_t$, and the outage indicator is monotone in $\mathrm{SQ}_t$.
+\end{proof}
+
+The guarantee is local in two ways. It restores the constraint signal exactly where a gentler action avoids an outage (Fig.~\ref{fig:concept}c), and it holds per window for the same observation. Over a rollout the members' observations can diverge, because a weaker filter serves more attack traffic, which changes the protocol shares and entropies. Section~\ref{sec:rq4} measures how far the ordering extends to whole episodes and what happens when A3 fails.
+
+\subsection{Learning from the Safe-Side Member}
+The safe-side member's action is not a policy sample, so it does not enter the clipped surrogate. The policy learns from it only through
+\begin{equation}
+\mathcal{L}_{\mathrm{ref}}=-c\,[\hat A_{\mathrm{safe}}]^+\log\pi_\theta(\tilde a\,|\,\mathbf{o}),\qquad c=0.5,
+\end{equation}
+i.e., only when the gentler action outperformed its group. Its presence also changes the advantages of the policy members: when the safe-side member avoids an outage that they suffer, $s_K>0$, the group spans the outage threshold, and $\lambda$ again separates the members.
+
+\subsection{Outage Budget and Feasibility-First Selection}
+Every 20 iterations the deterministic policy is validated on four fixed scenarios (benign, mild, strong and chaos traffic; ten episodes of 100 windows with fixed random numbers), giving the outage rate $\hat\sigma$ and a validation score. The multiplier follows dual ascent, $\lambda\leftarrow[\lambda+\eta_\lambda(\hat\sigma-\kappa)]^+$ with $\eta_\lambda=4$, so the price of an outage rises while the budget is violated. The \emph{champion}, the checkpoint finally deployed, is selected lexicographically: any checkpoint within budget beats every checkpoint outside it; among feasible checkpoints the validation score decides, and among infeasible ones the lower outage rate. A KL term anchors the policy to the champion, and training rolls back to it after sustained regression.
+
+\subsection{Curriculum, Group Composition and Certified Shield Tuning}
+\label{sec:shieldtune}
+Training contexts come from 360 discrete attack levels (five family patterns, six intensity bands, three mutation bands, pulsing and flash crowds on or off; ICMP excluded). Levels are replayed by MaxMC regret~\cite{jiang2021robustplr,jiang2021plr}, i.e., most often where the policy falls furthest below the best score any earlier snapshot achieved on that level. Each group of $G=8$ holds four policy samples, the safe-side member, two \emph{shield probes}, which run the policy under randomly perturbed PanicGuard constants, and one \emph{archive elite}, the best stored snapshot or distilled tree for that level. The probes guide \emph{certified shield tuning}: every 20 iterations, eight candidate PanicGuard settings are proposed along the direction accumulated from the probes' advantages and at random; a candidate is adopted only if it raises the validation score, keeps the budget, and causes no loss of service quality and no additional outages on attack-free and flash-crowd certification traffic, relative to Sentinel's default shield. The certificate is empirical, not formal. These components are shared by all GRPO variants in Section~\ref{sec:results}, which differ only in the reference slot or the advantage, so the safe-side member and the budget are the only new elements under test. Algorithm~\ref{alg:imbang} summarises one iteration.
+
+\begin{algorithm}[t]
+\caption{One IMBANG training iteration}
+\label{alg:imbang}
+\small
+\begin{algorithmic}[1]
+\STATE Sample $B$ levels by MaxMC priority; warm up 0--40 windows; fork each into $G$ members sharing one traffic realisation
+\STATE Fill the slots: four policy samples, the safe-side member $(\tilde\tau,f,\tilde d)$ of~\eqref{eq:safeside}, two shield probes, one archive elite
+\STATE Roll out $H$ windows through $\mathcal{S}_\phi$; compute $R_g$ and $\hat A_g$ by~\eqref{eq:adv}
+\STATE Update $\theta$: clipped surrogate on policy members and probes, $\mathcal{L}_{\mathrm{ref}}$ on the safe-side member and elite, entropy bonus, KL to the champion
+\IF{iteration $\equiv0 \pmod{20}$}
+\STATE Validate; $\lambda\leftarrow[\lambda+\eta_\lambda(\hat\sigma-\kappa)]^+$; update the champion feasibility first
+\STATE Certified shield tuning; distil rule trees; refresh MaxMC regrets and the archive
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Interpretable Deployment}
+At every validation round the deterministic policy is distilled into three depth-4 decision trees, for the threshold, the focus and the drop probability, trained on states visited across scenarios~\cite{bastani2018viper}. Operators can deploy the neural actor behind the shield, or the trees behind the same shield, and can audit the branching features, which are aggregate telemetry such as protocol shares and packet-size entropy.
+
+% ===========================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+% ===========================================================================
+\subsection{Simulator and Implementation}
+We ported Sentinel's simulator and shield~\cite{sentinelcode} to a batched implementation in which every random quantity is pre-sampled, so that members of a group share traffic exactly. Equivalence tests show that the port matches the reference code to within $10^{-5}$, and Sentinel's released checkpoints reproduce its published results on the port. All runs are single-threaded on one core of a 2.1\,GHz Xeon.
+
+\subsection{Methods Compared}
+\begin{itemize}
+\item \emph{Sentinel}: the ten released \texttt{best\_benchmark} checkpoints (seeds 42--51)~\cite{alfatemi2026sentinel}, trained by co-evolution for 2{,}000 generations (0.2M simulator windows per seed) on a shaped reward.
+\item \emph{PPO + shield}: PPO with a critic, the same shield and validation battery, best-checkpoint selection, optimising~\eqref{eq:score} with the same simulator budget as IMBANG (about 1.35M windows), without an outage budget. This is the controlled baseline.
+\item \emph{C-GRPO}~\cite{girgis2026cgrpo}: our GRPO pipeline with the outage budget and channel-wise cost normalisation, without a reference member.
+\item \emph{Reference-slot variants}: the same pipeline with the slot empty (``GRPO + budget''), or filled by Sentinel's action (expert teacher), a fixed conservative action ($\tau=0.4$, $d=0.1$), a uniformly random action, or the safe-side member plus a random member.
+\item \emph{Sentinel's adaptive rule-based defender}, shipped with its code.
+\end{itemize}
+All learned methods use Sentinel's actor (a 12--64--64 network with Beta heads for $\tau$ and $d$ and a categorical head for $f$) and its seeds, fixed in advance, so every comparison is paired by seed and traffic. GRPO variants use 500 iterations, $B=32$ contexts, $G=8$, $H=8$, Adam with learning rate $3\times10^{-4}$, four epochs, clipping 0.2, KL weight 0.02, entropy weight 0.005, $\kappa=0.05$ and $\eta_\lambda=4$.
+
+\subsection{Evaluation Protocols}
+\emph{Protocol B (attacker-agnostic)} runs nine scenarios with 20 episodes of 100 windows per seed: benign, mild, strong and chaos/flash-crowd traffic and zero-shot ICMP floods, as in Sentinel, plus four held-out stress tests never used for training or model selection: pulsing floods, polymorphic floods that switch family often at high mutation, boundary floods at intermediate intensity, and ICMP-dominated chaos. \emph{Protocol A} uses the attacker that Sentinel co-trained with each of its defenders, in Sentinel's own evaluation script. \emph{Protocol C} is a red team: a cross-entropy search over the 14-dimensional scenario space, ICMP included, that seeks each defender's worst scenario (eight iterations of 48 candidates), re-scored on 20 fresh episodes. Finally, a \emph{learned attacker} is trained from scratch with PPO against each frozen defender for 400 updates, choosing family, intensity and mutation every window to minimise the defender's score.
+
+\subsection{Metrics and Statistics}
+We report the composite score~\eqref{eq:score}, severe outages per 500 windows, leakage and service quality, averaged over the eight attack scenarios unless stated otherwise. Budget compliance counts seeds whose outage rate is at most $\kappa$, on the validation battery and on the eight test scenarios. All defenders face identical traffic for a given seed and scenario (common random numbers). We give means over ten seeds with 95\% $t$-intervals and use paired $t$-tests with Holm correction over the comparisons in each table.
+
+% ===========================================================================
+\section{Results}
+\label{sec:results}
+% ===========================================================================
+We organise the results around five questions. RQ1: does IMBANG improve on the budget-matched baseline and on Sentinel? RQ2: what restores the outage constraint? RQ3: does the policy generalise beyond its training conditions? RQ4: how far does the safe-side guarantee hold? RQ5: what does IMBANG cost, and can operators audit it?
+
+\input{tab_main.tex}
+
+\subsection{RQ1: Comparison with PPO and Sentinel}
+Table~\ref{tab:main} reports each metric separately. Against budget-matched PPO, IMBANG has a higher composite score in seven of eight scenarios (all but ICMP) and less leakage in three; PPO serves about one point more users on mild and boundary floods, and severe outages do not differ significantly per scenario (19.6 against 14.8 on average). Against Sentinel, IMBANG has a higher seed-average score in all eight scenarios, a higher scenario-average score on every seed, and a higher score in 77 of 80 scenario--seed pairs. Severe outages fall from $34.4\pm9.5$ to $14.8\pm3.3$ per 500 windows, significantly so under strong and pulsing floods, and leakage falls from 0.876 to 0.839, while service quality is unchanged on average and higher under strong, pulsing and ICMP-chaos floods. Two costs remain. On mild floods IMBANG serves 1\% fewer users for 4 points less leakage, and on zero-shot ICMP floods it has more outages than Sentinel (18.0 against 4.6, not significant); neither method saw ICMP during training (Section~\ref{sec:discussion} discusses an operator-side remedy).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/seeds.pdf}
+\caption{Seed-level comparison on the eight test scenarios. Grey lines connect the same seed. (a) Composite score. (b) Severe outages per 500 windows. IMBANG improves on Sentinel on every seed and has a far narrower spread of outages than C-GRPO.}
+\label{fig:seeds}
+\end{figure}
+
+Fig.~\ref{fig:seeds} shows the seed-level pairs. C-GRPO reaches the same average composite score as IMBANG ($-0.248$ against $-0.246$), but its outages vary widely across seeds ($26.6\pm17.8$), whereas IMBANG's stay within a narrow band ($14.8\pm3.3$).
+
+\subsection{RQ2: What Restores the Outage Constraint?}
+\label{sec:rq2}
+\input{tab_ablation.tex}
+Table~\ref{tab:ablation} keeps the budget, curriculum and shield and changes only the reference slot. Without a reference member the budget is met in one validation seed out of ten although $\lambda$ climbs to 7.7 on average (Fig.~\ref{fig:dyn}), as Proposition~\ref{prop:cancel} predicts. Two simpler remedies do not help either: six times the entropy weight, which keeps groups more diverse, meets the budget in no seed, and an uncentred cost term in one (both with $\lambda$ above 7). Every reference member helps, so the slot itself restores the constraint. An expert teacher, Sentinel itself, meets the budget in three seeds, as it often fails in the same overload states; a fixed conservative action meets it in five. A random action is the strongest alternative: at test it matches IMBANG in score and outages and meets the budget on every seed, but during training it meets it in six seeds rather than nine and it serves fewer users ($p<10^{-3}$). The safe-side construction thus adds a guarantee, reliable feasibility and service quality, not a higher score. Likewise, C-GRPO reaches the same score but meets the budget in three validation and seven test seeds, and PPO scores lower ($p=2\times10^{-7}$). Sentinel's adaptive heuristic has as few outages as IMBANG and serves users well, but leaks 97\% of the attack.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/dynamics.pdf}
+\caption{Training dynamics (mean and 95\% band over ten seeds). (a) Validation outage rate; dotted: budget $\kappa$. (b) Multiplier $\lambda$. Without a reference member $\lambda$ keeps rising while outages stay above budget; with the safe-side member the budget is met early and $\lambda$ settles near 0.4.}
+\label{fig:dyn}
+\end{figure}
+
+\input{tab_restore.tex}
+
+Table~\ref{tab:s-restore} measures restoration directly by applying each reference construction to the same trained policies and traffic. After training, groups in which every policy member has the same non-zero outage count are rare (below 3\%), because the budget has already pushed the policies away from the cliff. Within them, the safe-side and fixed members restore the signal in 57--80\% of groups under polymorphic floods and in up to 20\% under strong floods, and they are never worse than the policy members. A random member spans more groups but is worse than every policy member in 30--67\% of them, so it often points the update in the wrong direction; the expert teacher rarely restores the signal and is itself worse in up to 29\% of groups. The safe-side member also does not work by widening the policy's own action spread: the training span rate is similar with and without it (0.42 and 0.43 over the last 100 iterations). What it adds is a member that is never less safe and whose advantage is positive whenever the gentler action paid off.
+
+\subsection{RQ3: Generalisation and Adversarial Robustness}
+\input{tab_transfer.tex}
+Table~\ref{tab:transfer} moves beyond the training conditions. After Holm correction over the five tests, IMBANG is significantly better than Sentinel on the held-out stress tests and against the red team, whose worst case improves from $-1.07$ to $-0.72$, with a spread across seeds of only $\pm0.03$ against $\pm0.17$ for Sentinel. On the unseen ICMP family and against the attackers Sentinel co-trained with each defender, IMBANG scores higher, but not significantly (adjusted $p=0.07$ and $0.06$). Fig.~\ref{fig:intensity} shows that IMBANG also delays the outage cliff: as the intensity of the training attack mix rises from 0.90 to 1.0, Sentinel's severe outages grow from 0.2 to 143 per 500 windows, C-GRPO's from 5 to 84 and IMBANG's from 1 to 40, while IMBANG's leakage stays between C-GRPO's and Sentinel's.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/intensity.pdf}
+\caption{Operating curve over attack intensity $i$ (training attack mix, 20 episodes per point; mean and 95\% band over ten seeds). (a) Severe outages per 500 windows near link saturation. (b) Share of attack traffic delivered.}
+\label{fig:intensity}
+\end{figure}
+
+A learned best-response attacker, however, defeats all three defenders alike. Trained against each frozen defender, it drives the composite score from about $-0.10$ to $-1.04$ (Sentinel), $-1.08$ (C-GRPO) and $-1.06$ (IMBANG), mostly with HTTP and UDP floods, and the differences are not significant. Co-evolution therefore does not make Sentinel more robust to a fresh attacker than defenders trained without one, and robustness to a learned best response remains open for all of them.
+
+\subsection{RQ4: How Far Does the Safe-Side Guarantee Hold?}
+\label{sec:rq4}
+\input{tab_safecheck.tex}
+Proposition~\ref{prop:safe} holds per window. Table~\ref{tab:s-safe} tests whole episodes: each trained IMBANG policy and its safe-shifted copy, with $u$ drawn once per episode, face identical traffic in all nine Protocol~B scenarios. In \nSafeEpisodes\ episodes the copy never had more severe windows than the policy, usually had fewer under heavy floods, and its average collateral damage never exceeded the policy's; it pays with higher leakage, which is why it serves as a training signal rather than as a deployed policy. We then violated A3 on purpose by computing congestion on the post-filter load, as when filtering takes place upstream of the bottleneck. The ordering then fails in flash-crowd scenarios: the copy had more severe windows in 15.5\% (chaos) and 20.5\% (ICMP-chaos) of episodes, while under sustained floods it still never had more. With upstream filtering, the safe direction must therefore account for congestion.
+
+\subsection{RQ5: Cost and Interpretability}
+\input{tab_compute.tex}
+Table~\ref{tab:s-compute} breaks the training time down by phase. A run takes 2.57~min for IMBANG, 2.45~min for C-GRPO and 1.94~min for PPO on one core; the safe-side member adds about 5\% to GRPO, and validation with the MaxMC curriculum takes about 14\,s. Certified shield tuning is the largest overhead beyond the update and is shared by all GRPO variants. Retraining reproduces our checkpoints bit for bit. The deployed actor decides in 0.24\,ms per window. The distilled depth-4 trees reproduce the actor's filtering focus with 99.8\% accuracy at the same validation score, and branch on features an operator can read, such as the HTTP share, packet-size entropy, UDP share and total packet rate.
+
+% ===========================================================================
+\section{Discussion}
+\label{sec:discussion}
+% ===========================================================================
+\subsection{Key Findings}
+(i) \emph{Group-relative training needs a member that can differ in safety.} Proposition~\ref{prop:cancel} and the 80-checkpoint evidence show that, on an overloaded link, groups often share their outage count, and then no outage price changes the update. Entropy bonuses and uncentred costs do not fix this; a reference member does. (ii) \emph{The reference should be safe by construction.} Expert and random references restore the signal in fewer groups or point it the wrong way. The safe-side member is never less safe, so it makes training feasible in nine seeds out of ten with the best service quality. (iii) \emph{Explicit budgets beat implicit weights.} Sentinel and PPO encode availability only through reward weights; with an explicit budget and feasibility-first selection, IMBANG meets the operator's 5\% outage target on every test seed. (iv) \emph{Critic-free training is cheap and reproducible.} A run takes under three CPU-minutes and is bit-for-bit repeatable, which makes ten-seed studies and retraining after a shield change routine.
+
+\subsection{Limitations and Threats to Validity}
+All results come from Sentinel's simulator, a window-level fluid model with one bottleneck and Poisson benign load; packet-level dynamics, multi-link topologies and real traces may change absolute numbers, although the cancellation argument depends only on group centring. Proposition~\ref{prop:safe} needs A1--A3; we showed where it fails when A3 does. Under zero-shot ICMP floods IMBANG has more outages than Sentinel; in a sensitivity study, a simulated operator who recognises ICMP floods with 90\% accuracy and applies Sentinel's fixed ICMP constants lowers IMBANG's ICMP outages from 17.9 to 2.1 per 500 windows at a small cost in score ($-0.463$ to $-0.480$), and helps Sentinel similarly. No defender withstands a learned best-response attacker. Finally, IMBANG matches, rather than exceeds, the composite score of C-GRPO and of a random reference member; its advantage lies in reliable feasibility and service quality.
+
+\subsection{Deployment Guidance}
+For operators, three practical points follow. First, express availability requirements as an outage budget on a validation battery, not as reward weights, and select checkpoints feasibility first. Second, keep the shield: it remains the run-time safety net, and certified tuning only changes it when validation and certification traffic both allow. Third, deploy the distilled trees where auditability matters more than the last fraction of score. Future work includes an ICMP-aware shield rule, a congestion-aware safe direction for upstream filtering, adversarial training on top of the safe-side member, and validation on traces and testbeds.
+
+% ===========================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ===========================================================================
+Group-relative policy optimisation is attractive for network control because it needs neither a critic nor a learned opponent, but it silently drops any safety cost that a whole group shares, and overloaded links make such groups common. Filling one group slot with a reference rollout restores the constraint, and IMBANG's safe-side member does so with a local no-less-safe guarantee and no extra rollouts. In Sentinel's simulator, IMBANG outperforms budget-matched PPO and Sentinel, meets the outage budget reliably, matches the composite score of C-GRPO, and distils into rules an operator can audit.
+
+\section*{Code and Data Availability}
+The simulator port, training and evaluation code, per-seed results and trained checkpoints of all methods are provided as supplementary material; Sentinel's checkpoints are available from its public repository~\cite{sentinelcode}.
+% TODO(authors): add a public repository or archive URL (GitHub / Zenodo) once decided.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

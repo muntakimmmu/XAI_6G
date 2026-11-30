@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\centering
+\caption{Learned Best-Response Attacker Trained Against Each Frozen Defender (Ten Seeds)}
+\label{tab:s-attacker}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
+\begin{tabular}{@{}lccccll@{}}
+\toprule
+Defender & Composite & Severe / 500 & Leakage & Quality & Attacker training & Attack families used \\
+\midrule
+Sentinel & $-1.040\pm0.056$ & $302\pm46$ & 0.990 & 0.502 & -0.10 $\to$ -1.04 & HTTP 80\%, UDP 6\%, ICMP 8\%, SYN 1\%, MIXED 4\% \\
+C-GRPO & $-1.084\pm0.062$ & $335\pm49$ & 0.987 & 0.488 & -0.10 $\to$ -1.08 & HTTP 49\%, UDP 37\%, ICMP 10\%, SYN 1\%, MIXED 3\% \\
+IMBANG & $-1.058\pm0.033$ & $310\pm29$ & 0.993 & 0.494 & -0.10 $\to$ -1.05 & HTTP 50\%, UDP 39\%, ICMP 9\%, SYN 1\%, MIXED 1\% \\
+\bottomrule
+\end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize A PPO attacker observes the defender's telemetry and chooses family (ICMP included), intensity and mutation every window; reward: minus the composite score. 400 updates of 32 episodes $\times$ 100 windows; evaluated on 20 fresh episodes. Attacker training: composite score of the defender at the start and end of training. IMBANG against Sentinel: difference $-0.018$, $p=0.56$.}
+\end{table*}

@@ -36,3 +36,7 @@ paper/coml/supp/*.log
 paper/coml/supp/*.out
 paper/coml/supp/*.bbl
 paper/coml/supp/*.blg
+paper/tnsm/*.aux
+paper/tnsm/*.log
+paper/tnsm/*.blg
+paper/tnsm/*.out
