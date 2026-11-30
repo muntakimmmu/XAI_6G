@@ -6,19 +6,25 @@ license: MIT
 authors:
   - family-names: Rahaman
     given-names: Muntakimur
+    orcid: "https://orcid.org/0009-0000-8368-6578"
   - family-names: Mahmud
     given-names: Azwan
+    orcid: "https://orcid.org/0000-0001-5281-2877"
   - family-names: Chehri
     given-names: Abdellah
+    orcid: "https://orcid.org/0000-0002-4193-6062"
 preferred-citation:
   type: article
   title: "IMBANG: Outage-Constrained Group-Relative Policy Optimisation for Shielded DDoS Mitigation at the Network Edge"
   authors:
     - family-names: Rahaman
       given-names: Muntakimur
+      orcid: "https://orcid.org/0009-0000-8368-6578"
     - family-names: Mahmud
       given-names: Azwan
+      orcid: "https://orcid.org/0000-0001-5281-2877"
     - family-names: Chehri
       given-names: Abdellah
+      orcid: "https://orcid.org/0000-0002-4193-6062"
   status: submitted
   year: 2026
