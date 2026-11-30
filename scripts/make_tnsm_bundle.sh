@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Build the IEEE TNSM submission bundle:
+#   dist/IMBANG_TNSM_submission/{overleaf,pdf,reproducibility} and dist/IMBANG_TNSM_submission.zip
+# The Overleaf sources follow the official IEEE Transactions template (IEEEtran.cls V1.8b,
+# bare_jrnl_new_sample4.tex): the class file is shipped with the project and the bibliography is
+# inlined from the BibTeX output, as in the template's "Simple References" section.
+# Requires a release tree built by scripts/make_release_repo.sh (default ../imbang-ddos).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REL=${1:-../imbang-ddos}
+B=dist/IMBANG_TNSM_submission
+TEX=paper/tnsm
+CLS=${IEEETRAN_CLS:-$(kpsewhich IEEEtran.cls)}
+rm -rf "$B" "$B.zip"; mkdir -p "$B"/{overleaf,pdf,reproducibility}
+
+# 1. compile once with BibTeX to obtain the .bbl files
+for d in imbang_tnsm imbang_tnsm_supplementary; do
+  (cd $TEX && pdflatex -interaction=nonstopmode $d >/dev/null && bibtex $d >/dev/null \
+     && pdflatex -interaction=nonstopmode $d >/dev/null && pdflatex -interaction=nonstopmode $d >/dev/null)
+done
+
+# 2. sources, with the bibliography inlined
+O=$B/overleaf
+cp $TEX/{refs.bib,numbers.tex,netpics.tex} $TEX/fig_*.tex $TEX/tab_*.tex "$O"/
+cp -r $TEX/figures $TEX/supp "$O"/
+cp "$CLS" "$O"/IEEEtran.cls
+for d in imbang_tnsm imbang_tnsm_supplementary; do
+  python3 - "$TEX/$d.tex" "$TEX/$d.bbl" "$O/$d.tex" <<'PY'
+import sys
+src, bbl, dst = sys.argv[1:]
+s = open(src).read()
+old = "\\bibliographystyle{IEEEtran}\n\\bibliography{refs}\n"
+assert old in s, "bibliography commands not found"
+s = s.replace(old, "% References generated with BibTeX (IEEEtran style) from refs.bib and inlined.\n" + open(bbl).read())
+open(dst, "w").write(s)
+PY
+done
+
+# 3. compile the Overleaf folder in isolation and check it
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+cp -r "$O"/. "$T"/
+for d in imbang_tnsm imbang_tnsm_supplementary; do
+  (cd "$T" && pdflatex -interaction=nonstopmode $d >/dev/null && pdflatex -interaction=nonstopmode $d >/dev/null)
+  ! grep -q '^!' "$T/$d.log" || { echo "LaTeX errors in $d"; exit 1; }
+  ! grep -q 'undefined' "$T/$d.log" || { echo "undefined references in $d"; exit 1; }
+  echo "$d: $(pdfinfo "$T/$d.pdf" | awk '/Pages/{print $2}') pages"
+done
+cp "$T"/imbang_tnsm.pdf "$B"/pdf/IMBANG_TNSM_manuscript.pdf
+cp "$T"/imbang_tnsm_supplementary.pdf "$B"/pdf/IMBANG_TNSM_supplementary.pdf
+
+# 4. reproducibility archive (no git metadata, no generated outputs)
+rm -rf "$REL"/outputs
+(cd "$(dirname "$REL")" && TZ=UTC zip -X -q -r "$OLDPWD/$B/reproducibility/IMBANG_reproducibility.zip" "$(basename "$REL")" \
+   -x "$(basename "$REL")/.git/*" "$(basename "$REL")/outputs/*" '*/__pycache__/*')
+
+# 5. readme, checksums, zip
+cp release/SUBMISSION_README.txt "$B"/README.txt
+(cd "$B" && find . -type f ! -name SHA256SUMS.txt | LC_ALL=C sort | sed 's#^\./##' | xargs sha256sum > SHA256SUMS.txt)
+(cd dist && TZ=UTC zip -X -q -r IMBANG_TNSM_submission.zip IMBANG_TNSM_submission)
+echo "bundle: $B.zip ($(du -h "$B.zip" | cut -f1))"
