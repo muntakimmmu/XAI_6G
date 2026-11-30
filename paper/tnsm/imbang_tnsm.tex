@@ -14,12 +14,23 @@
 \newtheorem{proposition}{Proposition}
 \newtheorem{remark}{Remark}
 \input{numbers.tex}
+\usepackage{orcidlink}
+
+% ---- Author details: fill in; an empty field prints nothing --------------------------
+% Grade as IEEE writes it, e.g. "Graduate Student Member", "Member", "Senior Member".
+% ORCID iD as 0000-0000-0000-0000.
+\newcommand*{\gradeRahaman}{}  \newcommand*{\orcidRahaman}{}
+\newcommand*{\gradeMahmud}{}   \newcommand*{\orcidMahmud}{}
+\newcommand*{\gradeChehri}{}   \newcommand*{\orcidChehri}{}
+\newcommand{\authorgrade}[1]{\ifx#1\empty\else,~\IEEEmembership{#1,~IEEE}\fi}
+\newcommand{\authororcid}[1]{\ifx#1\empty\else\,\orcidlink{#1}\fi}
+% ---------------------------------------------------------------------------------------
 
 \begin{document}
 
 \title{IMBANG: Outage-Constrained Group-Relative Policy Optimisation for Shielded DDoS Mitigation at the Network Edge}
 
-\author{Muntakimur~Rahaman, Azwan~Mahmud, and~Abdellah~Chehri%
+\author{Muntakimur~Rahaman\authororcid{\orcidRahaman}\authorgrade{\gradeRahaman}, Azwan~Mahmud\authororcid{\orcidMahmud}\authorgrade{\gradeMahmud}, and~Abdellah~Chehri\authororcid{\orcidChehri}\authorgrade{\gradeChehri}%
 \thanks{(Corresponding author: Azwan Mahmud.)}%
 \thanks{M. Rahaman and A. Mahmud are with the Faculty of Artificial Intelligence and Engineering, Multimedia University, Cyberjaya 63100, Selangor, Malaysia (e-mail: muntakimur.rahaman@student.mmu.edu.my; azwan.mahmud@mmu.edu.my).}%
 \thanks{A. Chehri is with the Department of Mathematics and Computer Science, Royal Military College of Canada, Kingston, ON K7K 7B4, Canada (e-mail: abdellah.chehri@rmc-cmr.ca).}}
