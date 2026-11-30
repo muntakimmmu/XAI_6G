@@ -1,0 +1,24 @@
+\begin{table}[t]
+\centering
+\caption{Severe Outages per 500 Windows Split into Unavoidable (Offered Load $>2C$) and Mitigation-Induced}
+\label{tab:s-decomp}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & Unavoidable & \multicolumn{4}{c}{Mitigation-induced} \\
+\cmidrule(l){3-6}
+Scenario & (all defenders) & Sentinel & PPO & C-GRPO & IMBANG \\
+\midrule
+Mild & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 \\
+Strong & 0.0 & 155.2 & 83.4 & 85.9 & 38.9 \\
+Chaos/flash & 6.3 & 7.8 & 4.3 & 10.5 & 4.5 \\
+ICMP & 0.0 & 4.6 & 3.6 & 23.3 & 18.0 \\
+Pulsing & 0.0 & 60.5 & 27.9 & 37.7 & 16.1 \\
+Polymorphic & 0.0 & 14.9 & 10.5 & 24.0 & 14.2 \\
+Boundary & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 \\
+ICMP-chaos & 12.5 & 13.0 & 8.7 & 12.7 & 8.4 \\
+\midrule
+Mean & 2.3 & 32.0 & 17.3 & 24.3 & 12.5 \\
+\bottomrule
+\end{tabular}
+\end{table}

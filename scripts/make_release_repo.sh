@@ -44,8 +44,16 @@ for b in b200k b600k; do mkdir -p "$DST"/runs_rev/$b/inline; cp -r runs_rev/$b/i
 
 cp release/README.md release/LICENSE release/CITATION.cff release/gitignore.txt "$DST"/
 mv "$DST"/gitignore.txt "$DST"/.gitignore
-cp release/reproduce_tables_figures.sh "$DST"/scripts/
-chmod +x "$DST"/scripts/reproduce_tables_figures.sh
+cp release/reproduce_tables_figures.sh release/verify_reproduction.sh release/verify_compare.py "$DST"/scripts/
+chmod +x "$DST"/scripts/*.sh
 
 find "$DST" \( -name __pycache__ -o -name '*.pyc' -o -name .running -o -name .pytest_cache \) -prune -exec rm -rf {} +
+# expected hashes: regenerate every table and figure inside the release tree, with a fixed timestamp
+(cd "$DST" && rm -rf outputs && SOURCE_DATE_EPOCH=0 bash scripts/reproduce_tables_figures.sh > /dev/null)
+mkdir -p "$DST"/checks
+(cd "$DST" && find outputs -type f | LC_ALL=C sort | xargs sha256sum > checks/outputs.sha256 && rm -rf outputs)
+python -c "import sys,torch,numpy,pandas,sklearn,scipy,matplotlib as m;print('python',sys.version.split()[0]);[print(x.__name__,x.__version__) for x in (torch,numpy,pandas,sklearn,scipy,m)]" > "$DST"/checks/versions.txt
+find "$DST" \( -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} +
+# integrity manifest of every shipped file (excluding git metadata and the manifest itself)
+(cd "$DST" && find . -type f ! -path './.git/*' ! -name MANIFEST.sha256 | LC_ALL=C sort | sed 's#^\./##' | xargs sha256sum > MANIFEST.sha256)
 echo "release tree written to $DST ($(du -sh "$DST" --exclude=.git | cut -f1))"

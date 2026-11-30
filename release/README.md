@@ -28,6 +28,8 @@ results/    per-seed CSV files behind every table and figure
 runs/inline/  trained checkpoints, ten seeds per method:
               <method>/seed<42..51>/{champion.pt, final.pt, meta.json, history.csv, tree.pkl, tree_rules.txt}
 NOTICE      attribution for the parts derived from Sentinel (MIT licence)
+MANIFEST.sha256   SHA-256 of every shipped file
+checks/     expected hashes of the generated tables and figures, and the tested library versions
 ```
 
 ## Setup
@@ -58,6 +60,20 @@ python -m pytest -q tests
 ```bash
 bash scripts/reproduce_tables_figures.sh        # -> outputs/
 ```
+
+**Verify the reproduction** (about a minute; optional steps take a few minutes more)
+```bash
+bash scripts/verify_reproduction.sh             # integrity + byte-identical tables and figures
+bash scripts/verify_reproduction.sh all         # + re-evaluate seed 42, retrain IMBANG seed 42
+```
+`MANIFEST.sha256` lists the SHA-256 hash of every shipped file and `checks/outputs.sha256` those of
+every generated table and figure. Tables are compared as text. Figures are byte-identical with the
+fixed timestamp `SOURCE_DATE_EPOCH=0` (set by the scripts) and the Matplotlib version in
+`checks/versions.txt`; another Matplotlib version may change the PDF bytes but not the data. The
+optional steps recompute Protocols A and B for seed 42 from the included checkpoints and compare every
+value with `results/full/` (almost all values are bit-identical; a few may differ in the last digit,
+about 1e-16 relative, because NumPy's summation order can differ between builds), and retrain IMBANG
+for seed 42 and compare `champion.pt` bit for bit.
 
 **3. Re-run the evaluations and probes on the included checkpoints** (no training)
 ```bash
@@ -130,9 +146,9 @@ In the CSV files, `benchmark` is the composite score, `severe` is severe outages
 | Rule-tree fidelity, certified shield constants | `runs/inline/span/seed*/meta.json` | `train.py` | `supp_assets.py` |
 | Port check against Sentinel's published results | `results/reproduction.csv` | `diagnostics.py` | `supp_assets.py` |
 | Controls: equal budget, PPO-Lagrangian, Sentinel lowest-outage, final checkpoints, sensitivity | `results/revision/protocolB_by_seed.csv`, `results/full/` | `revision_eval.py protocolB` | `tnsm_assets.py` |
-| Outage decomposition (unavoidable vs mitigation-induced) | `results/revision/outage_decomposition_by_seed.csv` | `revision_eval.py decompose` | - |
-| Benign-load sensitivity | `results/revision/load_sensitivity_by_seed.csv` | `revision_eval.py load` | - |
-| Simulator-window accounting | `results/revision/window_count_span_{500,74}.json` | `count_windows.py` | - |
+| Outage decomposition (unavoidable vs mitigation-induced) | `results/revision/outage_decomposition_by_seed.csv` | `revision_eval.py decompose` | `tnsm_assets.py` |
+| Benign-load sensitivity | `results/revision/load_sensitivity_by_seed.csv` | `revision_eval.py load` | `tnsm_assets.py` |
+| Simulator-window accounting | `results/revision/window_count_span_{500,74}.json` | `count_windows.py` | `tnsm_assets.py` |
 
 ## Settings
 

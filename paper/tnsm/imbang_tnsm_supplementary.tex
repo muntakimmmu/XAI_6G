@@ -1,0 +1,432 @@
+\documentclass[10pt,journal,onecolumn]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\renewcommand{\thealgorithm}{S\arabic{algorithm}}
+\input{numbers.tex}
+
+\begin{document}
+
+\title{Supplementary Material for\\ ``IMBANG: Outage-Constrained Group-Relative Policy Optimisation for Shielded DDoS Mitigation at the Network Edge''}
+
+\author{Muntakimur~Rahaman, Azwan~Mahmud, and~Abdellah~Chehri}
+
+\markboth{IEEE Transactions on Network and Service Management -- Supplementary Material}{Rahaman \MakeLowercase{\textit{et al.}}: IMBANG -- Supplementary Material}
+
+\maketitle
+
+% Cross-reference to Table III of the main paper, used inside shared table notes.
+\makeatletter\def\@currentlabel{III}\label{tab:main}\makeatother
+
+% ===========================================================================
+\section{Overview}
+% ===========================================================================
+This document supports the main paper with material for which ten pages leave no room. It contains:
+\begin{itemize}
+\item the simulator, service model and symbolic shield that IMBANG inherits from Sentinel~\cite{alfatemi2026sentinel}, restated in full (Sections~\ref{sec:s-sim} and~\ref{sec:s-shield});
+\item complete proofs of Propositions~1 and~2 and a check of Proposition~2 over whole episodes (Section~\ref{sec:s-proofs});
+\item the training procedure as pseudocode, every setting, and an account of all simulator windows a run uses (Section~\ref{sec:s-train});
+\item the evaluation protocols and statistics (Section~\ref{sec:s-eval});
+\item extended results: all metrics with confidence intervals, all trained methods, paired tests, Protocol~A by scenario, the red team, per-seed results and the operating curve over attack intensity (Section~\ref{sec:s-results});
+\item the decomposition of outages into unavoidable and mitigation-induced ones, and the sensitivity to benign load (Section~\ref{sec:s-decomp});
+\item mechanism diagnostics behind Section~V-C of the paper and the signal-restoration probe (Section~\ref{sec:s-mech});
+\item the limits of the safe-side guarantee, the learned attacker, the simulated operator for ICMP floods, rule distillation and training cost (Sections~\ref{sec:s-limits}--\ref{sec:s-interp});
+\item instructions for reproducing every number and verifying the reproduction byte for byte (Section~\ref{sec:s-repro}).
+\end{itemize}
+Sections, tables, figures and equations here are numbered S1, S2, \dots; plain numbers such as ``Table~III'' or ``Section~VIII-B'' refer to the main paper. All results use seeds 42--51 and are paired with Sentinel's ten released checkpoints~\cite{sentinelcode}. Every table and figure is generated from the per-seed files in the reproducibility archive by \texttt{scripts/tnsm\_assets.py}.
+
+The name IMBANG stands for \textbf{I}nterpretable, \textbf{M}onotone-safe, \textbf{B}udgeted, \textbf{A}dversary-free, \textbf{N}euro-symbolic \textbf{G}RPO. The code predates the name, and in the code and data files the method is called \texttt{span}; Table~\ref{tab:s-names} lists all code names.
+
+\begin{table}[!htbp]
+\centering
+\caption{Method Names in the Paper and in the Code}
+\label{tab:s-names}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+Name in the paper & Code name & Description \\
+\midrule
+IMBANG & \texttt{span} & safe-side member + outage budget + MaxMC curriculum \\
+\;\;at 0.2M / 0.6M learning windows & \texttt{span@200k}, \texttt{span@600k} & IMBANG trained for 74 / 221 iterations (\texttt{runs\_rev/}) \\
+\;\;budget $\kappa=0.02$ / $0.10$ & \texttt{span\_k02}, \texttt{span\_k10} & IMBANG with a different outage budget \\
+\;\;milder shift & \texttt{span\_umild} & IMBANG with $u\sim\mathcal{U}(0.5,0.9)$ \\
+C-GRPO & \texttt{span\_cgrpo} & outage budget with channel-wise cost normalisation~\cite{girgis2026cgrpo}, no reference member \\
+IMBANG + C-GRPO norm. & \texttt{span\_cgrpo\_safe} & IMBANG with channel-wise cost normalisation \\
+GRPO + budget & \texttt{span\_nosafe} & IMBANG without the safe-side member \\
+\;\;+ entropy bonus $\times6$ & \texttt{span\_entropy} & GRPO + budget with six times the entropy weight \\
+\;\;+ uncentred cost & \texttt{span\_abscost} & GRPO + budget with a cost advantage referenced to $\kappa$ instead of the group mean \\
+MaxMC curriculum, no budget & \texttt{maxmc\_only} & curriculum only \\
+GRPO, no budget & \texttt{nscsd} & GRPO with archive curriculum, no budget \\
+Plain GRPO & \texttt{grpo\_vanilla} & GRPO without archive, elites, anchor or shield tuning (Fig.~\ref{fig:s-mech} only) \\
+Expert teacher & \texttt{ref\_teacher} & reference slot filled by Sentinel's action \\
+Fixed conservative action & \texttt{ref\_fixed} & reference slot filled by threshold 0.4, drop 0.1 \\
+Random action & \texttt{ref\_random} & reference slot filled by a uniformly random action \\
+Safe-side + random & \texttt{ref\_safe\_random} & IMBANG plus a random-action member replacing one policy sample \\
+PPO + shield & \texttt{ppo} & PPO with a critic, same shield and learning budget \\
+PPO-Lagrangian + shield & \texttt{ppo\_lag} & PPO + shield with IMBANG's outage budget, dual ascent and feasibility-first selection \\
+Sentinel & \texttt{Sentinel} & released \texttt{best\_benchmark} checkpoints of~\cite{alfatemi2026sentinel} \\
+Sentinel, lowest-outage selection & \texttt{Sentinel-safety} & released \texttt{best\_safety} checkpoints \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ===========================================================================
+\section{Simulator and Service Model}
+\label{sec:s-sim}
+% ===========================================================================
+IMBANG uses Sentinel's single-link simulator unchanged~\cite{alfatemi2026sentinel,sentinelcode}. We re-implemented it in batched form, with every random quantity drawn in advance so that the members of a group can replay exactly the same traffic. Two tests in the archive (\texttt{tests/test\_env\_equivalence.py}) confirm that the port matches the reference code to within $10^{-5}$, and Table~\ref{tab:s-repro} shows that Sentinel's released checkpoints reproduce its published results on the port. This section restates the model so that the proofs in Section~\ref{sec:s-proofs} can be checked line by line.
+
+\textbf{Traffic.} The link capacity is $C=1000$ units per window. Benign traffic is $L_t\sim\mathrm{Poisson}(300)$; during a flash crowd it is multiplied by a factor drawn from $\mathcal{U}(2.5,4)$. The attack has a family $k_t\in\{\text{none},\text{SYN},\text{UDP},\text{HTTP},\text{ICMP},\text{mixed}\}$, an intensity $i_t\in[0,1]$ and a mutation level $m_t\in[0,1]$. Its volume is $A_t=1.5\,C\,i_t$, so a full-intensity flood alone exceeds the link by half.
+
+\textbf{Action.} The defender chooses a load threshold $\tau_t\in(0,1)$, a filtering focus $f_t\in\{\text{SrcIP},\text{Proto},\text{Size}\}$ and a drop probability $d_t\in(0,1)$. Only the load above the threshold is filtered, and the share of the offered load exposed to filtering is
+\begin{equation}
+\alpha_t(\tau)=\mathrm{clip}\!\left(\frac{L_t+A_t-C\tau}{L_t+A_t},\,0,\,1\right).
+\end{equation}
+
+\textbf{Effectiveness and collateral damage.} The match between focus and family is $\eta_t=\eta_{k_t f_t}\,(1-m_t/2)$, with the base values of Table~\ref{tab:s-match}. In an attacked window the shares of attack traffic dropped and of benign traffic lost are
+\begin{align}
+\mathrm{eff}_t &= \min\{1,\;\eta_t\,d_t\,\alpha_t(\tau_t)\},\\
+\mathrm{CD}_t &= \min\Big\{1,\;0.4\,d_t\,(1-\eta_t)\,\alpha_t(\tau_t)+0.2\,\big[L_t-C\tau_t\big]^+/L_t\Big\}, \label{eq:s-cd}
+\end{align}
+with $\mathrm{CD}_t:=0$ when $L_t=0$. Without an attack, the collateral damage is $\min\{1,\,0.05\,d_t\,\alpha_t(\tau_t)+0.1\,[L_t-C\tau_t]^+/L_t\}$. In attacked windows the leakage is $\mathrm{leak}_t=1-\mathrm{eff}_t$.
+
+\textbf{Service quality.} With the congestion factor $\rho_t=\min\{1,\,C/(L_t+A_t)\}$, computed on the offered (pre-filter) load,
+\begin{equation}
+\mathrm{SQ}_t=\rho_t\,(1-\mathrm{CD}_t). \label{eq:s-sq}
+\end{equation}
+A window is a \emph{severe outage} if $\mathrm{SQ}_t<0.5$ and \emph{degraded} if $\mathrm{SQ}_t<0.75$. Under a full-intensity flood, $\rho_t\approx1000/1800=0.556$. Even perfect filtering therefore cannot raise service quality above 0.556, and a collateral damage of only about 0.10 already causes a severe outage. This is why mitigation-induced outages dominate under heavy floods (Section~\ref{sec:s-decomp}).
+
+\textbf{Score.} The operator's per-window composite score is Sentinel's benchmark,
+\begin{equation}
+b_t=\mathrm{SQ}_t-\mathrm{leak}_t-0.5\,\mathbf{1}[\mathrm{SQ}_t<0.5]-0.25\,\mathbf{1}[\mathrm{SQ}_t<0.75].
+\end{equation}
+All GRPO variants and both PPO baselines optimise $b_t$ directly. Sentinel's checkpoints were trained on its shaped reward and selected with $b_t$.
+
+\textbf{Observation.} The defender observes twelve aggregate indicators of the served traffic in $[0,1]$: packet rate, byte rate, link utilisation, the TCP, UDP, ICMP and HTTP shares, the entropies of source address, destination port and packet size, a flow count and a queue (overload) signal. Small Gaussian noise is added to the protocol shares, the entropies and the packet rate. Because the protocol shares and entropies depend on the share of attack traffic that is served, the observation depends on the previous action; this matters for the multi-step discussion in Section~\ref{sec:s-proofs}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Base Match Effectiveness $\eta_{kf}$ Between Attack Family and Filtering Focus~\cite{sentinelcode}}
+\label{tab:s-match}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Family & SrcIP & Proto & Size \\
+\midrule
+SYN & 0.6 & 0.8 & 0.0 \\
+UDP & 0.0 & 0.9 & 0.0 \\
+HTTP & 0.7 & 0.0 & 0.5 \\
+ICMP & 0.0 & 0.9 & 0.0 \\
+Mixed & 0.4 & 0.4 & 0.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{supp/tab_repro.tex}
+
+% ===========================================================================
+\section{Symbolic Shield}
+\label{sec:s-shield}
+% ===========================================================================
+The shield $\mathcal{S}_\phi$ is Sentinel's rule set~\cite{alfatemi2026sentinel}, applied in the order of Table~\ref{tab:s-shield}. Each rule's trigger depends only on the observation $\mathbf{o}_t$ and the proposed focus $f$, and each rule that changes $d$ or $\tau$ is a clamp of the form $\min\{\cdot,c\}$ or $\max\{\cdot,c\}$ with a constant $c$. IMBANG may tune the three PanicGuard constants $\phi=(g_u,g_d,g_\tau)$, whose defaults are $(0.6,0.1,0.4)$, through the validation gate of Section~\ref{sec:s-train}; all other constants stay as in Sentinel.
+
+\begin{table}[!htbp]
+\centering
+\caption{Shield Rules in Order of Application (util: link utilisation; src, size: entropies; udp, icmp, http: protocol shares)}
+\label{tab:s-shield}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}clll@{}}
+\toprule
+\# & Rule & Trigger & Repair \\
+\midrule
+1 & PanicGuard (drop) & util $<g_u$ & $d\leftarrow\min\{d,\,g_d\}$ \\
+2 & PanicGuard (threshold) & util $<g_u$ & $\tau\leftarrow\max\{\tau,\,g_\tau\}$ \\
+3 & HTTP source-address exception & src $>0.85$, $f=$ SrcIP, util $>0.6$, http $>0.3$ & keep $f$ \\
+4 & SpoofingGuard (protocol) & src $>0.85$, $f=$ SrcIP, util $>0.6$, rule 3 not met, a protocol share $>0.5$ & $f\leftarrow$ Proto \\
+5 & SpoofingGuard (size) & as rule 4 but no protocol share $>0.5$ and size $<0.3$ & $f\leftarrow$ Size \\
+6 & SpoofingGuard (fallback) & as rule 4 but no protocol share $>0.5$ and size $\ge0.3$ & $f\leftarrow$ Proto \\
+7 & Protocol-anomaly guard & a protocol share $>0.8$, util $>0.6$, $f\ne$ Proto, not (http $>0.8$ and $f=$ SrcIP) & $f\leftarrow$ Proto \\
+8 & ICMP focus override & icmp $>0.3$, util $>0.6$, $f\ne$ Proto & $f\leftarrow$ Proto \\
+9 & ICMP drop override & icmp $>0.3$, util $>0.6$ & $d\leftarrow\max\{d,\,0.5\}$ \\
+10 & ICMP threshold override & icmp $>0.3$, util $>0.6$ & $\tau\leftarrow\min\{\tau,\,0.5\}$ \\
+11 & Extreme-drop cap & always & $d\leftarrow\min\{d,\,0.95\}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ===========================================================================
+\section{Proofs and an Empirical Check}
+\label{sec:s-proofs}
+% ===========================================================================
+\textbf{Setting.} A GRPO group contains $G$ members that start from the same state and replay the same traffic, so they differ only in their actions. Member $g$ collects the objective $O_g=\sum_{h=1}^{H}b_h$ and the outage count $K_g=\sum_{h=1}^{H}\mathbf{1}[\mathrm{SQ}_h<0.5]$. With a multiplier $\lambda\ge0$, its return is $R_g=O_g-\lambda K_g$, and the group-normalised advantage is
+\begin{equation}
+\hat A_g=\frac{R_g-\bar R}{s_R},\qquad \bar R=\frac1G\sum_{g'}R_{g'},\quad s_R=\Big(\frac1G\sum_{g'}(R_{g'}-\bar R)^2\Big)^{1/2},
+\end{equation}
+with $\hat A_g:=0$ when $s_R=0$.
+
+\begin{proposition}[Constraint cancellation]
+If $K_g\equiv K$ for every member of a group, then $\hat A_g$ does not depend on $\lambda$. The same holds for the channel-wise advantage $\hat A_g=\mathrm{z}(O)_g-\lambda\,\mathrm{z}(K)_g$ of Constrained GRPO~\cite{girgis2026cgrpo}, with the convention $\mathrm{z}(K)_g:=0$ when $s_K=0$.
+\end{proposition}
+\begin{proof}
+If $K_g\equiv K$, then $\bar R=\bar O-\lambda K$, so $R_g-\bar R=O_g-\bar O$ for every $g$. The two sets of deviations coincide, so $s_R=s_O$. If $s_O>0$, then $\hat A_g=(O_g-\bar O)/s_O$, which does not contain $\lambda$; if $s_O=0$, then $s_R=0$ and $\hat A_g=0$ for every $\lambda$. For the channel-wise form, $K_g\equiv K$ gives $s_K=0$, hence $\mathrm{z}(K)\equiv0$ and $\hat A_g=\mathrm{z}(O)_g$.
+\end{proof}
+
+\begin{remark}
+The argument uses only the invariance of the advantage to adding the same constant to every return in a group, so it covers any group-centred advantage, scaled or not. In such a group the policy-gradient estimate is the same for every value of $\lambda$, and raising the multiplier cannot change the update; Fig.~4 of the paper shows the consequence for ``GRPO + budget''. An \emph{uncentred} cost term, $\hat A_g-\lambda(K_g/H-\kappa)$, survives the centring but adds the same value to every member of such a group. In the clipped surrogate this shifts all sampled actions alike instead of pointing towards safer ones, which is consistent with the finding in Table~\ref{tab:s-methods} that the uncentred cost does not restore feasibility.
+\end{remark}
+
+\begin{proposition}[Safe-side direction]
+Let a policy member and the safe-side member observe the same $\mathbf{o}_t$ and face the same traffic in window $t$. The policy member proposes $(\tau,f,d)$, and the safe-side member executes $(\tilde\tau,\tilde f,\tilde d)=(\tau+(1-u)(1-\tau),\,f,\,u\,d)$ with $u\in[0.2,0.8]$. Under assumptions A1--A3 of Section~VI-B, after shielding $\mathrm{CD}_t^{\mathrm{safe}}\le\mathrm{CD}_t^{\mathrm{policy}}$ and $\mathrm{SQ}_t^{\mathrm{safe}}\ge\mathrm{SQ}_t^{\mathrm{policy}}$. Consequently, the safe-side member is in a severe (or degraded) outage only if the policy member is.
+\end{proposition}
+\begin{proof}
+\emph{(i) Before the shield.} Since $0\le u\le1$ and $\tau\le1$, we have $\tilde d=u\,d\le d$ and $\tilde\tau=\tau+(1-u)(1-\tau)\ge\tau$, and both stay in $[0,1]$.
+
+\emph{(ii) Through the shield (A2).} The rules that change the focus (3--8 in Table~\ref{tab:s-shield}) are triggered by $\mathbf{o}_t$ and the proposed focus only, and $\tilde f=f$, so both members leave the shield with the same focus $f'$. Each rule acting on $d$ (1, 9 and 11) has a trigger that depends on $\mathbf{o}_t$ only and applies $\min\{\cdot,c\}$ or $\max\{\cdot,c\}$. These maps are non-decreasing, and so is their composition; hence $\tilde d\le d$ implies $\mathcal{S}(\tilde d)\le\mathcal{S}(d)$. The same argument applied to $\tau$ (rules 2 and 10) gives $\mathcal{S}(\tilde\tau)\ge\mathcal{S}(\tau)$.
+
+\emph{(iii) Through the service model (A1, A3).} With the same family, mutation and final focus $f'$, both members have the same $\eta_t$. In~\eqref{eq:s-cd}, $1-\eta_t\ge0$; $\alpha_t(\tau)$ and $[L_t-C\tau]^+$ are non-increasing in $\tau$; and the expression is non-decreasing in $d$. The no-attack expression has the same monotonicity, and $\min\{1,\cdot\}$ preserves it. Hence $\mathrm{CD}_t^{\mathrm{safe}}\le\mathrm{CD}_t^{\mathrm{policy}}$. Finally, $\rho_t$ in~\eqref{eq:s-sq} depends on the offered load only, not on the action, so $\mathrm{SQ}_t^{\mathrm{safe}}=\rho_t(1-\mathrm{CD}_t^{\mathrm{safe}})\ge\rho_t(1-\mathrm{CD}_t^{\mathrm{policy}})=\mathrm{SQ}_t^{\mathrm{policy}}$, and both outage indicators are monotone in $\mathrm{SQ}_t$.
+\end{proof}
+
+\textbf{Scope.} Proposition~2 concerns a single window and the same observation. Over a rollout the two members' observations can diverge, because a weaker filter serves more attack traffic, which changes the protocol shares and entropies and hence later actions. The single-window guarantee therefore does not, by itself, order whole episodes. We test the multi-step version empirically in Table~\ref{tab:s-safe}. Each trained IMBANG policy and its safe-shifted copy, with $u$ drawn once per episode, face identical traffic in all nine Protocol~B scenarios. In all \nSafeEpisodes\ episodes (ten seeds, nine scenarios, 20 episodes each), the safe copy had more severe windows than the policy in $\safeMorePct\%$ of episodes, that is, never. Under heavy floods it usually had fewer, and its episode-average collateral damage never exceeded the policy's. As the construction intends, it pays for this with higher leakage, which is why it serves as a training signal and not as a deployed policy. Section~\ref{sec:s-limits} repeats the check with A3 violated.
+
+\input{tab_safecheck.tex}
+
+% ===========================================================================
+\section{Training Details}
+\label{sec:s-train}
+% ===========================================================================
+Algorithm~\ref{alg:s-imbang} summarises one training iteration; the paragraphs below give the details, and Table~\ref{tab:s-hyper} lists every setting.
+
+\begin{algorithm}[!htbp]
+\caption{One IMBANG training iteration}
+\label{alg:s-imbang}
+\begin{algorithmic}[1]
+\STATE Sample $B$ levels by MaxMC priority; warm up 0--40 windows; fork each into $G$ members sharing one traffic realisation
+\STATE Fill the slots: four policy samples, the safe-side member $(\tilde\tau,f,\tilde d)$ of Eq.~(6) of the paper, two shield probes, one archive elite
+\STATE Roll out $H$ windows through $\mathcal{S}_\phi$; compute $R_g=O_g-\lambda K_g$ and the group-normalised advantages $\hat A_g$
+\STATE Update $\theta$ with Eq.~(8) of the paper: clipped surrogate on policy members and probes, $\mathcal{L}_{\mathrm{ref}}$ on the safe-side member and the elite, entropy bonus, KL to the champion
+\IF{iteration $\equiv0 \pmod{20}$}
+\STATE Validate; $\lambda\leftarrow[\lambda+\eta_\lambda(\hat\sigma-\kappa)]^+$; update the champion, feasibility first
+\STATE Validation-gated shield tuning; distil rule trees; refresh MaxMC regrets and the archive
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Groups.} Each iteration samples $B=32$ training contexts, i.e.\ attack levels with their traffic. Each context is run for a random warm-up of 0--40 windows under the current policy and then forked into $G=8$ members that share all random numbers from the fork onwards~\cite{ng2000pegasus}. In IMBANG the members are four ordinary policy samples; one safe-side member, a policy sample transformed as in Proposition~2 with $u\sim\mathcal{U}(0.2,0.8)$ drawn once per rollout; two shield probes, policy samples deployed under a perturbed PanicGuard; and one archive elite, the best stored solution for the level's niche, replaced by a policy sample when none exists. Each member is rolled out for $H=8$ windows.
+
+\textbf{Update.} Policy members and shield probes enter the clipped surrogate~\cite{schulman2017ppo}. The safe-side member and the elite enter only through $\mathcal{L}_{\mathrm{ref}}=-c\,[\hat A_g]^+\log\pi_\theta(a_g\,|\,\mathbf{o})$ with $c=0.5$, so the policy moves towards them only when they outperformed their group. The loss also contains an entropy bonus and a KL penalty towards the champion. It is minimised with Adam for four epochs per iteration.
+
+\textbf{Budget and selection.} Every 20 iterations the deterministic policy is evaluated on the validation battery (benign, mild, strong and chaos traffic; ten episodes of 100 windows each, with fixed random numbers), which gives the severe-outage rate $\hat\sigma$ and the validation score. The multiplier follows dual ascent, $\lambda\leftarrow[\lambda+\eta_\lambda(\hat\sigma-\kappa)]^+$, with $\eta_\lambda=4$ and $\kappa=0.05$. The deployed checkpoint is chosen lexicographically: any checkpoint that meets the budget beats every checkpoint that does not; among feasible checkpoints the validation score decides, and among infeasible ones the lower outage rate. PPO-Lagrangian uses exactly the same budget, dual ascent and selection, with the outage cost $\lambda\,\mathbf{1}[\mathrm{SQ}_t<0.5]$ subtracted from its per-window reward.
+
+\textbf{Curriculum.} Training contexts come from 360 discrete levels: five family patterns (SYN, UDP, HTTP, mixed, switching), six intensity bands, three mutation bands, pulsing on or off, and flash crowds on or off; ICMP is excluded. At every validation round each level is scored with the current policy (two episodes of 50 windows, fixed random numbers). Its MaxMC regret is the best score any earlier snapshot achieved on that level minus the current score~\cite{jiang2021robustplr}. With probability 0.5 a context is drawn by rank-based regret priority (temperature 0.3, mixed with a 0.3 share of staleness); otherwise it is drawn uniformly over the levels.
+
+\textbf{Validation-gated shield tuning.} Every 20 iterations, eight PanicGuard candidates are proposed: up to three along the direction accumulated from the shield probes' advantages, the rest as random perturbations. A candidate is adopted only if it raises the validation score by at least 0.002, keeps the validation outage rate within the budget, and shows no safety regression against Sentinel's default shield on a battery of benign and flash-crowd traffic (ten episodes of 100 windows, fixed random numbers): service quality may not fall by more than 0.002 (benign) or 0.005 (flash crowd), and there may be no additional severe or degraded windows. The gate is empirical, not a formal certificate.
+
+\input{tab_hyper.tex}
+
+\textbf{Simulator use.} Table~\ref{tab:s-windows} counts every window that one IMBANG run simulates, obtained by instrumenting the simulator (\texttt{scripts/count\_windows.py}) and attributing each call to the routine that made it. Only the learning windows (warm-up and group rollouts) enter a gradient; this is the budget quoted in Section~VII-B of the paper and matched in the equal-budget control of Table~IV. The remaining windows evaluate fixed policies. At the equal learning budget of 0.2M windows, IMBANG simulates 0.86M windows in total, against about 0.36M for Sentinel.
+
+\input{tab_windows.tex}
+
+\textbf{Training dynamics.} Fig.~4 of the paper shows the validation outage rate and the multiplier. Without a reference member, $\lambda$ keeps rising (to 7.7 on average at the end) while outages stay above the budget; with the safe-side member the budget is met early and $\lambda$ settles near 0.4. Fig.~\ref{fig:s-span} shows the share of training groups whose members differ in outage count.
+
+% ===========================================================================
+\section{Evaluation Protocols and Statistics}
+\label{sec:s-eval}
+% ===========================================================================
+\textbf{Protocol B (attacker-agnostic).} Nine open-loop scenarios (Table~\ref{tab:s-scen}), each with 20 episodes of 100 windows per seed. The first five mirror Sentinel's evaluation scenarios; the last four are held-out stress tests that were never used for training or model selection. ICMP traffic appears only at test time.
+
+\textbf{Protocol A (Sentinel's own attackers).} For each seed, the attacker that Sentinel co-trained with its defender drives five scenarios with five episodes of 100 windows each, reproducing Sentinel's evaluation script. Averages are taken over the four attack scenarios and exclude benign traffic.
+
+\textbf{Protocol C (red team).} A cross-entropy search explores the full 14-dimensional scenario space, ICMP included: eight iterations of 48 candidates, each scored on four episodes of 60 windows, with the best 20\% as the elite. The worst scenario found is re-scored on 20 fresh episodes of 100 windows.
+
+\textbf{Common random numbers and statistics.} For a given seed and scenario, all defenders face identical traffic, so comparisons are paired by seed. We report means with 95\% $t$-intervals over the ten seeds. Tests are paired $t$-tests with Holm correction across the eight attack scenarios for each metric, complemented by two-sided Wilcoxon signed-rank tests; with ten pairs, the smallest attainable Wilcoxon $p$-value is 0.002.
+
+\input{tab_scenarios.tex}
+
+% ===========================================================================
+\section{Extended Results}
+\label{sec:s-results}
+% ===========================================================================
+Tables~\ref{tab:s-b1} and~\ref{tab:s-b2} extend Table~III of the paper with per-scenario confidence intervals and further baselines, and Table~\ref{tab:s-tests} gives the paired tests behind its significance marks. Table~\ref{tab:s-a} reports Protocol~A by scenario, and Table~\ref{tab:s-methods} compares all trained methods across the three protocols. Fig.~\ref{fig:s-seeds} shows the seed-level pairs: IMBANG scores higher than Sentinel on every seed and has a far narrower spread of outages. Fig.~\ref{fig:s-scen} breaks severe outages down by scenario.
+
+Table~\ref{tab:s-methods} also lists the four reference heuristics shipped with Sentinel's code. They show why the outage count alone is not a sufficient measure. Sentinel's adaptive heuristic has about as many outages as IMBANG (14.5 against 14.8 per 500 windows), but only because it filters very little: it lets 96.9\% of the attack traffic through, against 83.9\% for IMBANG, and its composite score is lower than that of every learned defender.
+
+\input{supp/tab_protB1.tex}
+\input{supp/tab_protB2.tex}
+\input{supp/tab_tests.tex}
+\input{supp/tab_protA.tex}
+\input{tab_methods.tex}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/seeds.pdf}
+\caption{Seed-level comparison under Protocol~B (average over the eight attack scenarios). Grey lines connect the same seed. (a) Composite score. (b) Severe outages per 500 windows.}
+\label{fig:s-seeds}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/scenarios.pdf}
+\caption{Severe outages per 500 windows by Protocol~B scenario (mean and 95\% confidence interval over ten seeds; $\ast$ marks held-out stress tests).}
+\label{fig:s-scen}
+\end{figure}
+
+\textbf{Red team.} Table~\ref{tab:s-redteam} details the worst cases. For Sentinel the search most often settles on HTTP floods, and for the PPO- and GRPO-trained defenders on mixed floods. Among learned defenders, IMBANG and its variant with C-GRPO normalisation have the best worst cases ($-0.72$ and $-0.71$) and the smallest spread across seeds.
+
+\input{supp/tab_redteam.tex}
+
+\textbf{Operating curve.} Fig.~\ref{fig:s-int} and Table~\ref{tab:s-int} show severe outages and leakage as the intensity of the training attack mix grows.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/intensity.pdf}
+\caption{Operating curve over attack intensity $i$ (training attack mix, 20 episodes per point; mean and 95\% band over ten seeds). (a) Severe outages per 500 windows near link saturation. (b) Share of attack traffic delivered.}
+\label{fig:s-int}
+\end{figure}
+
+\input{supp/tab_intensity.tex}
+
+% ===========================================================================
+\section{Outage Decomposition and Sensitivity to Benign Load}
+\label{sec:s-decomp}
+% ===========================================================================
+\textbf{Which outages can a defender avoid?} By~\eqref{eq:s-sq}, service quality cannot exceed $\rho_t$. A severe outage is therefore unavoidable whenever the offered load exceeds $2C$ ($\rho_t<0.5$), whatever the defender does; every other severe outage is caused by collateral damage and is, in this sense, mitigation-induced. Table~\ref{tab:s-decomp} splits the outages of Protocol~B accordingly (\texttt{revision\_eval.py decompose}). Unavoidable outages occur only during flash crowds and are identical for every defender, 2.3 per 500 windows on average. All remaining outages are mitigation-induced: 32.0 for Sentinel and 12.5 for IMBANG, a reduction of 61\%. Under strong and pulsing floods every outage is mitigation-induced, which is exactly where IMBANG's advantage is largest. Under ICMP floods, which no learned defender saw in training, IMBANG has more mitigation-induced outages than Sentinel, in line with Section~\ref{sec:s-human}.
+
+\input{tab_decomp.tex}
+
+\textbf{Benign load.} All policies were trained at the nominal benign load. Table~\ref{tab:s-load} scales the mean benign load by 1.25 and 1.5 at test time, leaving everything else unchanged (\texttt{revision\_eval.py load}). At 1.25 times the nominal load, IMBANG still has the highest composite score and the fewest outages, but no defender meets the budget on any seed. At 1.5 times, the link is close to capacity before any attack, all three defenders suffer about 163 outages per 500 windows, and their differences become small. The advantage of IMBANG therefore narrows as benign load approaches capacity; we report this as a limitation in Section~IX-B of the paper.
+
+\input{tab_load.tex}
+
+% ===========================================================================
+\section{Mechanism Diagnostics}
+\label{sec:s-mech}
+% ===========================================================================
+Table~\ref{tab:s-mech} and Fig.~\ref{fig:s-mech} give the 80-checkpoint evidence cited in Section~V-C of the paper. Across methods, a narrow drop spread goes with a low span rate and with frequent outages: plain GRPO samples drop probabilities with a spread of only 0.05 and is in a severe outage in 76\% of overload windows.
+
+The table also shows that the safe-side member does not work by widening the trained policy's own action spread. Under strong floods, the budget-only policies span 93\% of overload groups yet remain in outage in 35\% of windows; IMBANG spans 89\% and is in outage in 19\%. The same holds during training: Fig.~\ref{fig:s-span} shows that the span rate, averaged over all training contexts, is similar with and without the safe-side member (0.42 and 0.43 over the last 100 iterations). What the member contributes is a group member that is never less safe and whose advantage is positive whenever the gentler action paid off, so that the update receives a direction towards fewer outages that does not depend on the policy's own exploration.
+
+\input{supp/tab_mechanism.tex}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/mechanism.pdf}
+\caption{Constraint cancellation under full-intensity floods: 80 trained checkpoints (8 methods $\times$ 10 seeds), each forked into groups of $G=8$ members sharing traffic. (a) Span rate against the within-group standard deviation of the sampled drop probability ($r=0.91$). (b) Severe-outage rate against span rate ($r=-0.61$).}
+\label{fig:s-mech}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/spanrate.pdf}
+\caption{Span rate during training: share of groups whose members differ in outage count, averaged over all training contexts (mean and 95\% confidence band over ten seeds). The safe-side member does not raise this average; its effect is on the direction of the update.}
+\label{fig:s-span}
+\end{figure}
+
+\textbf{Signal restoration.} Proposition~2 guarantees that the safe-side action is never less safe; it does not guarantee that the member restores the outage signal. Table~\ref{tab:s-restore} measures restoration directly by forking 64 overload contexts of the trained ``GRPO + budget'' policies and appending one reference member of each kind to the same groups. Within cancelled groups, the safe-side and fixed members restore the signal in 65--80\% of groups under polymorphic floods and in 20\% under strong floods, and are never worse than the policy members. A random member spans more groups but is worse than every policy member in 30--45\% of them, often pointing the update in the wrong direction. The expert teacher rarely restores the signal and is itself worse in up to 21\% of groups. The reference-slot ablation of Table~V in the paper shows the consequences of these differences after training.
+
+\input{tab_restore.tex}
+
+% ===========================================================================
+\section{Limits of the Guarantee and Adaptive Attacks}
+\label{sec:s-limits}
+% ===========================================================================
+\textbf{Assumption A3 violated.} Table~\ref{tab:s-upstream} repeats the multi-step check of Table~\ref{tab:s-safe} with congestion computed on the post-filter load, so that a weaker filter can itself overload the link. The ordering of Proposition~2 then fails in flash-crowd scenarios, where the safe-shifted copy has more severe windows than the policy in some episodes; under sustained floods it still never has more. This marks the boundary of the guarantee: with filtering upstream of the bottleneck, the safe direction must account for congestion.
+
+\input{tab_upstream.tex}
+
+\textbf{Learned attacker.} Table~\ref{tab:s-attacker} trains a PPO attacker from scratch against each frozen defender for 400 updates. Each attacker improves from a composite score of about $-0.10$ to below $-1.0$ for its defender and defeats all three defenders alike; we detect no significant difference between them. This does not establish equal robustness, and severe outages exceed 60\% of windows for every defender. Sentinel's co-evolutionary training, in particular, does not make it measurably more robust to a fresh attacker than defenders trained without one.
+
+\input{tab_attacker.tex}
+
+% ===========================================================================
+\section{Simulated Operator for Zero-Shot ICMP Floods}
+\label{sec:s-human}
+% ===========================================================================
+IMBANG has more severe outages than Sentinel under zero-shot ICMP floods, and Section~IX-B of the paper notes that an operator applying Sentinel's ICMP constants closes the gap. Table~\ref{tab:s-human} gives the full study. It is a sensitivity analysis with a simulated operator, not a user study, and the playbook constants are Sentinel's own ICMP override values, fixed in advance. With 90\% recognition accuracy the playbook lowers IMBANG's ICMP outages from 17.9 to 2.1 per 500 windows. The composite score falls slightly, from $-0.463$ to $-0.480$, because the fixed playbook filters less aggressively and leakage rises. The same operator also helps Sentinel (from 6.9 to 0.7 outages), so the playbook narrows the difference between the two defenders rather than reversing it.
+
+\input{tab_human.tex}
+
+% ===========================================================================
+\section{Per-Seed Results, Interpretability and Training Cost}
+\label{sec:s-interp}
+% ===========================================================================
+Table~\ref{tab:s-seeds} lists, for each seed, IMBANG's Protocol~B results, its final validation outage rate and multiplier, the fidelity of the distilled depth-4 rule trees, and the PanicGuard constants adopted by the validation gate. Seed~43 is the one run whose final validation outage rate (0.076) exceeds the budget; on the eight test scenarios it nevertheless stays within it (Table~IV of the paper). The focus tree of seed~42 is reproduced below as an example of the rules an operator can audit. Class 0 is source-address filtering and class 1 is protocol filtering; the threshold and drop trees are in the archive.
+
+\begin{center}
+\begin{minipage}{0.6\textwidth}
+\footnotesize
+\begin{verbatim}
+|--- http_ratio <= 0.219
+|   |--- class: 1
+|--- http_ratio >  0.219
+|   |--- packet_size_entropy <= 0.644
+|   |   |--- class: 0
+|   |--- packet_size_entropy >  0.644
+|   |   |--- udp_ratio <= 0.086
+|   |   |   |--- total_packet_rate <= 0.785
+|   |   |   |   |--- class: 0
+|   |   |   |--- total_packet_rate >  0.785
+|   |   |   |   |--- class: 1
+|   |   |--- udp_ratio >  0.086
+|   |   |   |--- class: 1
+\end{verbatim}
+\end{minipage}
+\end{center}
+
+\input{supp/tab_seeds.tex}
+
+\textbf{Training cost.} Table~\ref{tab:s-compute} breaks the training time down by phase. A run takes 2.57~min for IMBANG and 1.94~min for PPO on one core. Validation and the MaxMC curriculum take about 14~s together; validation-gated shield tuning is the largest overhead beyond the update and is shared by all GRPO variants.
+
+\input{tab_compute.tex}
+
+% ===========================================================================
+\section{Code, Data and Byte-Level Reproduction}
+\label{sec:s-repro}
+% ===========================================================================
+The reproducibility archive \texttt{IMBANG\_reproducibility.zip} contains:
+\begin{itemize}
+\item the simulator port, the shield, the learners and the evaluation code (\texttt{nscsd/}, \texttt{scripts/});
+\item the equivalence tests against Sentinel's reference implementation (\texttt{tests/});
+\item the per-seed result files behind every table and figure of the paper and of this document (\texttt{results/});
+\item the trained checkpoints, ten seeds for each method in Table~\ref{tab:s-names}: champion and final networks, training logs, distilled rule trees and adopted shield constants (\texttt{runs/}, \texttt{runs\_rev/});
+\item \texttt{MANIFEST.sha256}, the SHA-256 hash of every shipped file, and \texttt{checks/}, the expected hashes of every generated table and figure together with the library versions used.
+\end{itemize}
+Sentinel's checkpoints and reference code are not redistributed; the scripts expect a clone of its public repository~\cite{sentinelcode} next to the archive, or its location in \texttt{SENTINEL\_REPO}. The archive's \texttt{README.md} maps every result to the script and data file that produce it. In brief:
+\begin{itemize}
+\item \texttt{pytest tests} checks the port against Sentinel's code;
+\item \texttt{bash scripts/reproduce\_tables\_figures.sh} regenerates every table and figure from the included results in under a minute;
+\item \texttt{scripts/evaluate.py}, \texttt{scripts/revision\_eval.py} and the probe scripts re-evaluate the included checkpoints;
+\item \texttt{scripts/train.py --method span --seed 42} retrains one run.
+\end{itemize}
+
+\textbf{Determinism.} Every random quantity is drawn from generators seeded by the run seed, the scenario index and the episode, and all runs are single-threaded, so evaluation is deterministic and training is bit-reproducible on the same software stack. Figures are written with the fixed timestamp \texttt{SOURCE\_DATE\_EPOCH=0}, which makes the PDF files byte-identical across runs.
+
+\textbf{Verification.} The script \texttt{scripts/verify\_reproduction.sh} checks the reproduction at four levels:
+\begin{enumerate}
+\item \emph{integrity}: every shipped file matches \texttt{MANIFEST.sha256};
+\item \emph{tables and figures} (about a minute): all tables and figures are regenerated from the per-seed results and compared with \texttt{checks/outputs.sha256}. Tables are compared as text; figures are byte-identical with the Matplotlib version recorded in \texttt{checks/versions.txt} (another version may change the PDF bytes but not the data);
+\item \emph{evaluation} (option \texttt{eval}): Protocols~A and~B are recomputed for seed 42 from the included checkpoints, for every defender, and compared value by value with the shipped files in \texttt{results/full/}. In our test, all Protocol~A values and 99.9\% of the Protocol~B values were bit-identical; the rest differed in the last digit (relative difference $1.3\times10^{-16}$), which we attribute to floating-point summation order in different NumPy builds. The check therefore uses a relative tolerance of $10^{-9}$;
+\item \emph{training} (option \texttt{train}): IMBANG is retrained for seed 42 in a scratch directory, and its \texttt{champion.pt} must be bit-identical to the shipped checkpoint.
+\end{enumerate}
+\texttt{bash scripts/verify\_reproduction.sh all} runs all four in under three minutes on one core. The full grid of methods and ten seeds takes about 6 CPU-hours to retrain. We tested the archive with Python 3.11, PyTorch 2.14 (CPU), NumPy 2.4, pandas 3.0, scikit-learn 1.9, SciPy 1.17 and Matplotlib 3.11.
+
+\textbf{Scope.} All results come from Sentinel's simulator, a window-level fluid model with one bottleneck, and not from production traffic. The simulator and shield port are derived from Sentinel's MIT-licensed code~\cite{sentinelcode}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

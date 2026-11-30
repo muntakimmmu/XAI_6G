@@ -143,6 +143,90 @@ Method & Learn. & Optimiser & Attacker & Budget & Comp. $\uparrow$ & Severe $\do
     open(os.path.join(OUT, "tab_controls.tex"), "w").write(tex)
 
 
+def tables_supplement():
+    """Supplementary tables for the revision analyses: decomposition, load sensitivity, window accounting."""
+    import json
+    lab = {"Sentinel": "Sentinel", "ppo": "PPO", "span_cgrpo": "C-GRPO", "span": "IMBANG"}
+    scl = {"mild": "Mild", "strong": "Strong", "chaos": "Chaos/flash", "icmp": "ICMP", "pulse": "Pulsing",
+           "polymorph": "Polymorphic", "boundary": "Boundary", "icmp_chaos": "ICMP-chaos"}
+    D = pd.read_csv("results/revision/outage_decomposition_by_seed.csv")
+    D = D[D.scenario != "benign"]
+    t = D.groupby(["scenario", "defender"])[["severe", "unavoidable", "mitigation"]].mean()
+    rows = []
+    for sc in scl:
+        cells = [f"{t.loc[(sc, d), 'unavoidable']:.1f}" if d == "Sentinel" else None for d in lab]
+        mit = " & ".join(f"{t.loc[(sc, d), 'mitigation']:.1f}" for d in lab)
+        rows.append(f"{scl[sc]} & {t.loc[(sc, 'Sentinel'), 'unavoidable']:.1f} & {mit} \\\\")
+    m = D.groupby(["defender", "seed"])[["unavoidable", "mitigation"]].mean().groupby("defender").mean()
+    rows.append("\\midrule")
+    rows.append(f"Mean & {m.loc['Sentinel', 'unavoidable']:.1f} & " + " & ".join(f"{m.loc[d, 'mitigation']:.1f}" for d in lab) + " \\\\")
+    open(os.path.join(OUT, "tab_decomp.tex"), "w").write(r"""\begin{table}[!htbp]
+\centering
+\caption{Severe Outages per 500 Windows Split into Unavoidable (Offered Load $>2C$) and Mitigation-Induced}
+\label{tab:s-decomp}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & Unavoidable & \multicolumn{4}{c}{Mitigation-induced} \\
+\cmidrule(l){3-6}
+Scenario & (all defenders) & Sentinel & PPO & C-GRPO & IMBANG \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table}
+""")
+    L = pd.read_csv("results/revision/load_sensitivity_by_seed.csv")
+    L = L[L.scenario != "benign"]
+    g = L.groupby(["load_factor", "defender", "seed"])[["benchmark", "severe"]].mean()
+    rows = []
+    for fct in sorted(L.load_factor.unique()):
+        cells = []
+        for d in ("Sentinel", "ppo", "span"):
+            x = g.loc[(fct, d)]
+            cells.append(f"{x.benchmark.mean():.3f} & {x.severe.mean():.1f} & {int((x.severe / 500 <= 0.05).sum())}/10")
+        rows.append(f"$\\times{fct:g}$ & " + " & ".join(cells) + " \\\\")
+    open(os.path.join(OUT, "tab_load.tex"), "w").write(r"""\begin{table}[!htbp]
+\centering
+\caption{Sensitivity to Benign Load (Mean Benign Load Scaled; Policies Trained at the Nominal Load)}
+\label{tab:s-load}
+\small
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{Sentinel} & \multicolumn{3}{c}{PPO + shield} & \multicolumn{3}{c}{IMBANG} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Load & Comp. & Severe & Budget & Comp. & Severe & Budget & Comp. & Severe & Budget \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table}
+""")
+    rows = []
+    for it, name in ((500, "Full run (500 iterations)"), (74, "Equal learning budget (74 iterations)")):
+        w = json.load(open(f"results/revision/window_count_span_{it}.json"))["windows"]
+        tot = sum(w.values())
+        rows.append(f"{name} & " + " & ".join(f"{w.get(k, 0) / 1e6:.2f}" for k in
+                    ("learning", "curriculum", "shield tuning", "validation", "rule distillation")) + f" & {tot / 1e6:.2f} \\\\")
+    open(os.path.join(OUT, "tab_windows.tex"), "w").write(r"""\begin{table}[!htbp]
+\centering
+\caption{Simulator Windows (Millions) Used by One IMBANG Training Run, by Purpose (Seed 42, Instrumented)}
+\label{tab:s-windows}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Run & Learning & Curriculum & Shield tuning & Validation & Distillation & Total \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize Only learning windows enter a gradient. For comparison, Sentinel uses 0.2M learning windows, shared by defender and attacker, and about 0.16M validation windows.}
+\end{table}
+""")
+
+
 def main():
     os.makedirs(FIG, exist_ok=True)
     SA.OUT, SA.FIG, SA.table = OUT, FIG, table
@@ -151,6 +235,7 @@ def main():
     CA.table_transfer()
     CA.table_ablation()
     table_controls()
+    tables_supplement()
     for fn in (SA.tab_scenarios, SA.tab_hyper, SA.tab_safecheck, SA.tab_restore, SA.tab_upstream,
                SA.tab_attacker, SA.tab_compute, SA.tab_methods, SA.tab_human, SA.figures, SA.numbers):
         fn()
@@ -160,6 +245,11 @@ def main():
     for src in ("paper/coml/figures/concept.pdf", "paper/nl/figures/dynamics.pdf",
                 "paper/nl/figures/intensity.pdf", "paper/icc/figures/mechanism.pdf"):
         shutil.copy(src, os.path.join(FIG, os.path.basename(src)))
+    # extended one-column tables of the supplementary material, produced by supp_assets.py
+    os.makedirs(os.path.join(OUT, "supp"), exist_ok=True)
+    for t in ("repro", "protB1", "protB2", "tests", "protA", "redteam", "intensity", "mechanism", "seeds"):
+        tex = open(f"paper/coml/supp/tab_{t}.tex").read().replace("Certified Shield", "Validation-Gated Shield")
+        open(os.path.join(OUT, "supp", f"tab_{t}.tex"), "w").write(tex)
     print("wrote", OUT)
 
 

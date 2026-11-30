@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\caption{Sensitivity to Benign Load (Mean Benign Load Scaled; Policies Trained at the Nominal Load)}
+\label{tab:s-load}
+\small
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{Sentinel} & \multicolumn{3}{c}{PPO + shield} & \multicolumn{3}{c}{IMBANG} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Load & Comp. & Severe & Budget & Comp. & Severe & Budget & Comp. & Severe & Budget \\
+\midrule
+$\times1$ & -0.304 & 34.4 & 2/10 & -0.276 & 19.6 & 6/10 & -0.246 & 14.8 & 10/10 \\
+$\times1.25$ & -0.387 & 90.3 & 0/10 & -0.372 & 89.2 & 0/10 & -0.341 & 83.8 & 0/10 \\
+$\times1.5$ & -0.491 & 163.8 & 0/10 & -0.476 & 163.5 & 0/10 & -0.453 & 163.3 & 0/10 \\
+\bottomrule
+\end{tabular}
+\end{table}

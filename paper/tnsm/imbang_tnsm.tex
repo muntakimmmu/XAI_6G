@@ -16,9 +16,7 @@
 \input{numbers.tex}
 \usepackage{orcidlink}
 
-% ---- Author details: fill in; an empty field prints nothing --------------------------
-% Grade as IEEE writes it, e.g. "Graduate Student Member", "Member", "Senior Member".
-% ORCID iD as 0000-0000-0000-0000.
+% ---- Author details: IEEE membership grade and ORCID iD of each author -------------------
 \newcommand*{\gradeRahaman}{Student Member}  \newcommand*{\orcidRahaman}{0009-0000-8368-6578}
 \newcommand*{\gradeMahmud}{Member}   \newcommand*{\orcidMahmud}{0000-0001-5281-2877}
 \newcommand*{\gradeChehri}{Senior Member}   \newcommand*{\orcidChehri}{0000-0002-4193-6062}
@@ -64,7 +62,7 @@ In this paper, we present IMBANG\footnote{Interpretable, Monotone-safe, Budgeted
 \item We identify three limitations of Sentinel that matter to an operator, with measured evidence (Section~\ref{sec:sentinel}).
 \item We show that the obvious remedy fails on overloaded links: group centring cancels any cost the whole group shares, also under the channel-wise normalisation of Constrained GRPO (C-GRPO)~\cite{girgis2026cgrpo} (Section~\ref{sec:cancel}).
 \item We propose IMBANG, whose principal novelty is the safe-side member: a policy-derived reference that is never less safe than the policy under three stated assumptions, restores sensitivity to the outage price in every group where the gentler action avoids an outage, and costs no additional rollouts (Section~\ref{sec:method}).
-\item Against Sentinel's released checkpoints, PPO with and without the same outage constraint, and C-GRPO, IMBANG more than halves Sentinel's severe outages and meets the budget on every test seed; it retains its advantage over Sentinel at Sentinel's own training budget, and an ablation separates what any reference member provides from what the safe-side construction adds (Section~\ref{sec:results}). Code, results and checkpoints are released.
+\item Against Sentinel's released checkpoints, PPO with and without the same outage constraint, and C-GRPO, IMBANG more than halves Sentinel's severe outages and meets the budget on every test seed; it retains its advantage over Sentinel at Sentinel's own training budget, and an ablation separates what any reference member provides from what the safe-side construction adds (Section~\ref{sec:results}). Proofs, pseudocode and extended results are given in the supplementary material; code, results and checkpoints are released.
 \end{enumerate}
 
 Throughout, we reuse Sentinel's simulator, scenarios and shield rules, so that every comparison is made with its released checkpoints rather than with a re-implementation; Table~\ref{tab:components} separates what IMBANG inherits from Sentinel, what it adapts from prior work, and what is new. The remainder of the paper is organised as follows. Section~\ref{sec:sentinel} examines Sentinel and its limitations, and Section~\ref{sec:related} reviews related work. Section~\ref{sec:system} describes the system, the threat model and the problem. Section~\ref{sec:cancel} explains why GRPO loses the outage constraint, which motivates the design of IMBANG in Section~\ref{sec:method}. Sections~\ref{sec:setup} and~\ref{sec:results} present the experimental setup and results, Section~\ref{sec:discussion} discusses which limitations have been resolved and which remain, and Section~\ref{sec:conclusion} concludes.
