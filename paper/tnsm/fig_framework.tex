@@ -1,0 +1,40 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]},
+  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2pt, minimum height=7mm, fill=white},
+  ag/.style={box, fill=blue!7, draw=blue!60!black}, sy/.style={box, fill=orange!10, draw=orange!70!black},
+  tr/.style={box, fill=gray!8, draw=gray!70}, sf/.style={box, fill=green!8, draw=green!45!black},
+  lab/.style={font=\footnotesize\bfseries, anchor=west}]
+% ---------------- (a) control loop, logical view
+\node[lab] at (-0.55, 3.0) {(a) Control loop (logical view)};
+\node[tr, text width=16mm] (traf) at (0.35, 0) {Traffic process\\ $L_t$; $(k_t,i_t,m_t)$};
+\node[box, fill=yellow!8, draw=yellow!50!black, text width=26mm] (env) at (2.95, 0) {Link and scrubber model:\\ $\mathrm{CD}_t$, $\mathrm{SQ}_t$, $\mathrm{leak}_t$ by (1)--(3)};
+\node[sy, text width=17mm] (sh) at (1.6, 1.8) {Shield $\mathcal{S}_\phi$\\ 11 clamp rules};
+\node[ag, text width=20mm] (pol) at (5.05, 1.8) {Policy $\pi_\theta(a\,|\,\mathbf{o})$\\ or rule tree};
+\node[sf, text width=15mm] (sc) at (6.35, 0) {Score $b_t$, outage $\mathbf{1}[\mathrm{SQ}_t{<}0.5]$};
+\draw[->] (traf) -- (env);
+\draw[->] ([yshift=1.5mm]env.east) -| node[pos=0.75, right]{$\mathbf{o}_t$} (pol.south);
+\draw[->] (pol.west) -- node[above]{proposed $a_t$} (sh.east);
+\draw[->] (sh.south) -- node[left, pos=0.45]{repaired $a_t$} (sh.south |- env.north);
+\draw[->] ([yshift=-2.5mm]env.east) -- ([yshift=-2.5mm]sc.west);
+% ---------------- (b) training loop
+\begin{scope}[xshift=8.0cm]
+\node[lab] at (-0.3, 3.0) {(b) Training pipeline (in simulation)};
+\node[tr, text width=19mm] (cur) at (0.75, 1.55) {MaxMC curriculum\\(360 attack levels)};
+\node[tr, text width=19mm] (fork) at (0.75, 0.05) {Warm up, fork into $G$ members sharing traffic};
+\node[box, text width=27mm, align=left] (grp) at (3.85, 0.05) {Group of $G=8$:\\ 4 policy samples\\ \textbf{1 safe-side member} $(\tilde\tau,f,\tilde d)$\\ 2 shield probes, 1 elite};
+\node[ag, text width=22mm] (upd) at (7.25, 0.05) {$R_g=O_g-\lambda K_g$,\\ $\hat A_g$ by group centring;\\ update $\theta$};
+\node[sf, text width=27mm] (val) at (5.9, 1.65) {Every 20 iterations: validate,\\ $\lambda\leftarrow[\lambda+\eta_\lambda(\hat\sigma-\kappa)]^+$,\\ feasibility-first champion};
+\node[tr, text width=17mm] (cert) at (2.85, 1.65) {Certified shield tuning, rule distillation};
+\draw[->] (cur) -- (fork);
+\draw[->] (fork) -- (grp);
+\draw[->] (grp) -- (upd);
+\draw[->] (upd.north) -- (upd.north |- val.south);
+\draw[->] (val.west) -- (cert.east);
+\draw[->] (cert.west) -- (cur.east);
+\end{scope}
+\draw[->, dashed, gray] (14.0,-0.75) -- (14.0,-1.05) -- node[below, pos=0.5]{champion $\theta^\star$, certified $\phi^\star$ and distilled rules are deployed} (7.4,-1.05) -- (7.4,2.55) -| (pol.north);
+\end{tikzpicture}
+\caption{Logical view of IMBANG, complementing the physical view of Fig.~\ref{fig:network}. (a) Control loop: the policy proposes an action from telemetry, the shield repairs it, and the link and scrubber model of Section~\ref{sec:system} returns the next observation, the operator score and the outage indicator. (b) Training pipeline: GRPO groups replay one traffic realisation; one slot holds the safe-side member, which makes the outage price $\lambda$ act on the update (Sections~\ref{sec:cancel}--\ref{sec:method}). The champion, the certified shield constants and the distilled rules are deployed on the edge controller.}
+\label{fig:framework}
+\end{figure*}
