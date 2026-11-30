@@ -26,11 +26,6 @@ C.~Benzaid and T.~Taleb, ``{AI}-driven zero touch network and service
   management in {5G} and beyond: Challenges and research directions,''
   \emph{IEEE Network}, vol.~34, no.~2, pp. 186--194, 2020.
 
-\bibitem{liyanage2023oran}
-M.~Liyanage, A.~Braeken, S.~Shahabuddin, and P.~Ranaweera, ``Open {RAN}
-  security: Challenges and opportunities,'' \emph{Journal of Network and
-  Computer Applications}, vol. 214, p. 103621, 2023.
-
 \bibitem{malialis2015distributed}
 K.~Malialis and D.~Kudenko, ``Distributed response to network intrusions using
   multiagent reinforcement learning,'' \emph{Engineering Applications of
@@ -112,11 +107,6 @@ J.~Pan, G.~Cui, J.~Wu, Y.~Zhang, R.~Zhang, and X.~Xu, ``{FEDMGame}: Distributed
   Transactions on Dependable and Secure Computing}, vol.~23, no.~3, pp.
   4986--4999, 2026.
 
-\bibitem{nguyen2023drlcyber}
-T.~T. Nguyen and V.~J. Reddi, ``Deep reinforcement learning for cyber
-  security,'' \emph{IEEE Transactions on Neural Networks and Learning Systems},
-  vol.~34, no.~8, pp. 3779--3795, 2023.
-
 \bibitem{hammar2024intrusion}
 K.~Hammar and R.~Stadler, ``Learning near-optimal intrusion responses against
   dynamic attackers,'' \emph{IEEE Transactions on Network and Service
@@ -140,12 +130,6 @@ Y.~Xu, Z.~Zhao, P.~Cheng, Z.~Chen, M.~Ding, B.~Vucetic, and Y.~Li,
   ``Constrained reinforcement learning for resource allocation in network
   slicing,'' \emph{IEEE Communications Letters}, vol.~25, no.~5, pp.
   1554--1558, 2021.
-
-\bibitem{konighofer2021online}
-B.~K{\"o}nighofer, J.~Rudolf, A.~Palmisano, M.~Tappler, and R.~Bloem, ``Online
-  shielding for stochastic systems,'' in \emph{NASA Formal Methods (NFM 2021)},
-  ser. Lecture Notes in Computer Science, vol. 12673.\hskip 1em plus 0.5em
-  minus 0.4em\relax Springer, 2021, pp. 231--248.
 
 \bibitem{bastani2018viper}
 O.~Bastani, Y.~Pu, and A.~Solar-Lezama, ``Verifiable reinforcement learning via
