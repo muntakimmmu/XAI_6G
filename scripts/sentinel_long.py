@@ -42,6 +42,14 @@ STATE_VARS = ("env attacker defender hall_of_fame_attackers historical_eval_atta
               "best_severe_score best_benchmark_score best_overall_gen best_leakage_gen best_severe_gen "
               "best_benchmark_gen early_metrics late_metrics all_metrics forgetting_metrics "
               "checkpoint_records stability_records").split()
+# Memory. Sentinel's defender appends every state it sees to lists used only by crystallize_rules(),
+# which its training script never calls. Over 13,500 generations these lists grow to about 10 GB per
+# run, so they are emptied at the start of every generation. Nothing in training reads them, so the
+# result is unchanged (tested: byte-identical metrics, checkpoint selection and models).
+CLEAR = ("            defender.memory_states.clear(); defender.memory_focus.clear(); "
+         "defender.memory_threshold.clear(); defender.memory_drop_prob.clear()\n")
+LOOP = "        for gen in tqdm(range(generations)):\n"
+patches[LOOP] = LOOP + CLEAR
 if args.snapshot_every > 0:
     assert len(args.seeds) == 1, "resumable runs train one seed per process"
     restore = "".join(f"            {v} = _S[{v!r}]\n" for v in STATE_VARS)
@@ -56,6 +64,7 @@ if args.snapshot_every > 0:
         "            _start = _S['gen']\n"
         "            print(f'resuming at generation {_start}', flush=True)\n"
         "        for gen in tqdm(range(_start, generations)):\n"
+        + CLEAR +
         f"            if gen > _start and gen % {args.snapshot_every} == 0:\n"
         "                torch.save({" + save + ", 'np_rng': np.random.get_state(), 'py_rng': random.getstate(), "
         "'torch_rng': torch.get_rng_state(), 'gen': gen}, _snap + '.tmp')\n"
