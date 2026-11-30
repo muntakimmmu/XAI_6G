@@ -3,6 +3,7 @@
   python scripts/revision_eval.py protocolB      # new defenders on the eight test scenarios
   python scripts/revision_eval.py decompose      # unavoidable vs mitigation-induced outages
   python scripts/revision_eval.py load           # sensitivity to benign load (x1.0, x1.25, x1.5)
+  python scripts/revision_eval.py sentinel_long  # Sentinel at IMBANG's learning budget (scripts/sentinel_long.py)
 
 Defenders (champion checkpoints with their certified shield constants, as in evaluate.py):
   Sentinel           released best_benchmark checkpoints
@@ -11,6 +12,8 @@ Defenders (champion checkpoints with their certified shield constants, as in eva
   span_cgrpo, span   C-GRPO, IMBANG
   span_k02, span_k10, span_umild    IMBANG sensitivity (budget 0.02 / 0.10; u ~ U(0.5, 0.9))
   span@200k, span@600k               IMBANG trained for ~0.2M / ~0.6M simulator windows
+  Sentinel@1.35M{,-safety,-final}    Sentinel retrained with its own code for 13,500 generations (1.35M
+                                     learning windows, IMBANG's budget): best_benchmark, best_safety, final
 Writes results/revision/*.csv.
 """
 import json
@@ -48,10 +51,19 @@ def ours(path):
     return NetDefender(load_net(os.path.join(path, "champion.pt")), True, shield_kw=meta.get("champion_shield"))
 
 
+def sent_long(seed, ckpt, kind="long", gens=13500):
+    d = f"runs_rev/sentinel_long/{kind}_seed{seed}/models/{ckpt}_seed{seed}.pt"
+    return NetDefender(load_sentinel_defender(d), True)
+
+
 def defenders(seed, names):
     spec = {
         "Sentinel": lambda: NetDefender(load_sentinel_defender(os.path.join(SM, f"best_benchmark_defender_seed{seed}.pt")), True),
         "Sentinel-safety": lambda: NetDefender(load_sentinel_defender(os.path.join(SM, f"best_safety_defender_seed{seed}.pt")), True),
+        "Sentinel@1.35M": lambda: sent_long(seed, "best_benchmark_defender"),
+        "Sentinel@1.35M-safety": lambda: sent_long(seed, "best_safety_defender"),
+        "Sentinel@1.35M-final": lambda: sent_long(seed, "defender"),
+        "Sentinel-retrained": lambda: sent_long(seed, "best_benchmark_defender", "check", 2000),
         "span@200k": lambda: ours(f"runs_rev/b200k/inline/span/seed{seed}"),
         "span@600k": lambda: ours(f"runs_rev/b600k/inline/span/seed{seed}"),
     }
@@ -61,9 +73,9 @@ def defenders(seed, names):
     return out
 
 
-def protocol_b(names):
+def protocol_b(names, seeds=SEEDS):
     rows = []
-    for seed in SEEDS:
+    for seed in seeds:
         defs = defenders(seed, names)
         for j, sc in enumerate(ALLSC):
             scen = np.tile(S.EVAL[sc], (20, 1))
@@ -131,6 +143,10 @@ def main():
         decomposition(["Sentinel", "ppo", "span_cgrpo", "span"]).to_csv(os.path.join(OUT, "outage_decomposition_by_seed.csv"), index=False)
     elif what == "load":
         load_sensitivity(["Sentinel", "ppo", "span"]).to_csv(os.path.join(OUT, "load_sensitivity_by_seed.csv"), index=False)
+    elif what == "sentinel_long":
+        df = protocol_b(["Sentinel@1.35M", "Sentinel@1.35M-safety", "Sentinel@1.35M-final"])
+        chk = protocol_b(["Sentinel-retrained"], seeds=[42])
+        pd.concat([df, chk]).to_csv(os.path.join(OUT, "sentinel_long_by_seed.csv"), index=False)
     print("wrote", OUT)
 
 
