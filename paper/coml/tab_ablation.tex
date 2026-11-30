@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\caption{What Fills the Reference Slot? (Ten Seeds, Protocol B)}
+\label{tab:ablation}
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & Composite $\uparrow$ & Severe $\downarrow$ & Quality $\uparrow$ & Worst $\uparrow$ & Budget \\
+\midrule
+Sentinel~\cite{alfatemi2026sentinel} & -0.304\textsuperscript{$\circ$} & 34.4\textsuperscript{$\circ$} & 0.738 & -1.07 & -- \\
+PPO + shield (equal windows) & -0.276\textsuperscript{$\circ$} & 19.6 & 0.742 & -0.79 & -- \\
+C-GRPO~\cite{girgis2026cgrpo} & -0.248 & 26.6 & 0.731\textsuperscript{$\circ$} & -0.80 & -- \\
+\midrule
+GRPO + budget, no reference & -0.253 & 36.5\textsuperscript{$\circ$} & 0.729\textsuperscript{$\circ$} & -0.87 & 1/10 \\
+\;\;+ expert teacher (Sentinel) & -0.249 & 22.5 & 0.733\textsuperscript{$\circ$} & -0.81 & 3/10 \\
+\;\;+ fixed conservative action & -0.255\textsuperscript{$\circ$} & 20.4 & 0.736 & -0.84 & 5/10 \\
+\;\;+ random action & -0.241\textsuperscript{$\star$} & 14.4 & 0.734\textsuperscript{$\circ$} & -0.70 & 6/10 \\
+\;\;+ safe-side and random & -0.248 & 12.6 & 0.740 & -0.70 & 9/10 \\
+\;\;+ safe-side member (\textbf{IMBANG}) & \textbf{-0.246} & \textbf{14.8} & \textbf{0.739} & -0.72 & 9/10 \\
+\bottomrule
+\end{tabular}}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Rows below the line share the outage budget and MaxMC curriculum. Worst: red-team worst case. Budget: seeds with $\sigma\le\kappa$. $^\star$Better, $^\circ$worse than IMBANG (paired $t$-test, $p<0.05$).}
+\end{table}

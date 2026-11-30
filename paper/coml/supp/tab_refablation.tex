@@ -1,0 +1,21 @@
+\begin{table}[!htbp]
+\centering
+\caption{What Fills the Reference Slot: Full Ablation (Ten Seeds; All Variants Share the Outage Budget and MaxMC Curriculum)}
+\label{tab:s-refabl}
+\small
+\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
+\begin{tabular}{@{}lccccccccccc@{}}
+\toprule
+Reference member & Composite (B) & Severe (B) & Leakage & Quality & Composite (A) & Worst (C) & Budget & Final $\lambda$ & $p$ comp. & $p$ sev. & $p$ qual. \\
+\midrule
+No reference member & $-0.253\pm0.011$ & $36.5\pm19.9$ & 0.812 & 0.729 & -0.248 & -0.87 & 1/10 & 7.69 & 0.08 & 0.04 & $1.0\times10^{-3}$ \\
+Expert teacher (Sentinel) & $-0.249\pm0.010$ & $22.5\pm6.8$ & 0.827 & 0.733 & -0.260 & -0.81 & 3/10 & 3.53 & 0.33 & 0.06 & $1.1\times10^{-4}$ \\
+Fixed conservative action & $-0.255\pm0.009$ & $20.4\pm7.4$ & 0.839 & 0.736 & -0.277 & -0.84 & 5/10 & 0.70 & 0.02 & 0.14 & 0.08 \\
+Random action & $-0.241\pm0.005$ & $14.4\pm2.3$ & 0.828 & 0.734 & -0.255 & -0.70 & 6/10 & 1.11 & 0.04 & 0.75 & $3.9\times10^{-4}$ \\
+Safe-side + random & $-0.248\pm0.006$ & $12.6\pm3.9$ & 0.844 & 0.740 & -0.275 & -0.70 & 9/10 & 0.21 & 0.43 & 0.35 & 0.53 \\
+\textbf{Safe-side member (IMBANG)} & $-0.246\pm0.009$ & $14.8\pm3.3$ & 0.839 & 0.739 & -0.265 & -0.72 & 9/10 & 0.43 & -- & -- & -- \\
+\bottomrule
+\end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize Protocol~B and~A averages over the attack scenarios; Worst (C): red-team worst case; Budget: seeds whose final validation outage rate is at most $\kappa=0.05$. $p$: paired $t$-test against IMBANG (uncorrected). The random action scores slightly higher by leaking less, at significantly lower service quality.}
+\end{table}

@@ -1,0 +1,26 @@
+\begin{table}[!htbp]
+\centering
+\caption{Assumption A3 Violated: Safe-Side Check with Filtering Upstream of the Bottleneck}
+\label{tab:s-upstream}
+\small
+\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Severe / 500} & \multicolumn{2}{c}{Collateral damage} & \multicolumn{2}{c}{Episodes (\%)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Scenario & Policy & Safe & Policy & Safe & Safe fewer & Safe more \\
+\midrule
+Benign & 0.00 & 0.00 & 0.0000 & 0.0000 & 0.0 & 0.0 \\
+Mild & 0.00 & 0.00 & 0.0187 & 0.0012 & 0.0 & 0.0 \\
+Strong & 4.15 & 0.30 & 0.0633 & 0.0272 & 45.0 & 0.0 \\
+Chaos/flash & 5.40 & 5.97 & 0.0421 & 0.0141 & 7.0 & 15.5 \\
+ICMP (zero-shot) & 0.00 & 0.00 & 0.0541 & 0.0465 & 0.0 & 0.0 \\
+Pulsing$^\ast$ & 1.70 & 0.12 & 0.0269 & 0.0123 & 26.0 & 0.0 \\
+Polymorphic$^\ast$ & 4.70 & 0.17 & 0.0829 & 0.0309 & 58.5 & 0.0 \\
+Boundary$^\ast$ & 0.00 & 0.00 & 0.0721 & 0.0161 & 0.0 & 0.0 \\
+ICMP-chaos$^\ast$ & 8.93 & 10.03 & 0.0533 & 0.0284 & 6.0 & 20.5 \\
+\bottomrule
+\end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize As Table~\ref{tab:s-safe}, but congestion is computed on the post-filter load, so weaker filtering can itself overload the link. The trained IMBANG policies are unchanged. The ordering of Proposition~2 then fails in flash-crowd scenarios, where the safe-shifted copy has more severe windows in some episodes.}
+\end{table}

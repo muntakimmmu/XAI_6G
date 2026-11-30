@@ -1,0 +1,19 @@
+\begin{table}[!htbp]
+\centering
+\caption{Training Cost per Run on One Core of an Intel Xeon at 2.1\,GHz (Seconds per Phase, Mean of Three Seeds)}
+\label{tab:s-compute}
+\small
+\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Method & Wall (min) & Update & Rollouts & Contexts & Shield tuning & Curriculum & Rule distillation & Validation \\
+\midrule
+PPO + shield & 1.94 & 69.3 & 42.2 & -- & -- & -- & -- & 5.1 \\
+GRPO + budget & 2.47 & 63.8 & 12.1 & 10.5 & 39.4 & 9.1 & 8.3 & 4.6 \\
+C-GRPO & 2.45 & 63.8 & 12.2 & 10.4 & 39.2 & 8.7 & 7.9 & 4.6 \\
+\textbf{IMBANG} & 2.57 & 66.0 & 12.8 & 10.8 & 41.7 & 9.6 & 8.4 & 4.7 \\
+\bottomrule
+\end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize All runs single-threaded, 500 GRPO iterations or 420 PPO updates ($\approx$1.35M simulator windows). Curriculum: MaxMC regret refresh and archive updates. PPO has no shield tuning, curriculum or rule distillation. Retrained IMBANG runs are bit-identical to the reported checkpoints.}
+\end{table}

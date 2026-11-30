@@ -17,7 +17,7 @@ from nscsd import scenarios as S  # noqa: E402
 from nscsd.grpo import Config  # noqa: E402
 from nscsd.stats import ci95, paired  # noqa: E402
 
-OUT = "paper/nl/supp"
+OUT = "paper/coml/supp"
 FIG = os.path.join(OUT, "figures")
 ATT = ["mild", "strong", "chaos", "icmp", "pulse", "polymorph", "boundary", "icmp_chaos"]
 SCEN = ["benign"] + ATT
@@ -62,7 +62,7 @@ def table(name, caption, label, colspec, header, rows, note=None, size="\\small"
 \\caption{{{caption}}}
 \\label{{{label}}}
 {size}
-\\resizebox{{\\textwidth}}{{!}}{{%
+\\resizebox{{\\ifdim\\width>\\textwidth\\textwidth\\else\\width\\fi}}{{!}}{{%
 \\begin{{tabular}}{{{colspec}}}
 \\toprule
 {header}
@@ -460,6 +460,123 @@ def figures():
     plt.close(fig)
 
 
+
+# ------------------------------------------------------------------ revision experiments (reviewers of NL2026-0522)
+def _abl(P):
+    full = pd.read_csv(f"results/full/protocol{P}_by_seed.csv")
+    abl = pd.read_csv(f"results/ablation_ref/protocol{P}_by_seed.csv")
+    return pd.concat([full, abl[~abl.defender.isin(full.defender.unique())]])
+
+
+def tab_refablation():
+    A, B, C = _abl("A"), _abl("B"), _abl("C")
+    B, A = B[B.scenario != "benign"], A[A.scenario != "benign"]
+    lab = {"span_nosafe": "No reference member", "ref_teacher": "Expert teacher (Sentinel)",
+           "ref_fixed": "Fixed conservative action", "ref_random": "Random action",
+           "ref_safe_random": "Safe-side + random", "span": "\\textbf{Safe-side member (IMBANG)}"}
+    I = seedmean(B, "span", ["benchmark", "severe", "quality"])
+    rows = []
+    for m, l in lab.items():
+        g = seedmean(B, m, ["benchmark", "severe", "leakage", "quality"])
+        a = seedmean(A, m, ["benchmark"]).benchmark
+        c = C[C.defender == m].worst_benchmark
+        rs = runs_summary(m)
+        bud = f"{int((rs.val <= 0.05).sum())}/{len(rs)}"
+        ps = []
+        for col in ("benchmark", "severe", "quality"):
+            ps.append("--" if m == "span" else pfmt(paired(I[col].values, g[col].loc[I.index].values)["t_p"]))
+        rows.append(f"{l} & {pm(*ci95(g.benchmark))} & {pm(*ci95(g.severe), 1)} & {g.leakage.mean():.3f} & "
+                    f"{g.quality.mean():.3f} & {a.mean():.3f} & {c.mean():.2f} & {bud} & {rs.lam.mean():.2f} & "
+                    + " & ".join(ps) + " \\\\")
+    hdr = ("Reference member & Composite (B) & Severe (B) & Leakage & Quality & Composite (A) & Worst (C) & "
+           "Budget & Final $\\lambda$ & $p$ comp. & $p$ sev. & $p$ qual. \\\\")
+    table("tab_refablation.tex", "What Fills the Reference Slot: Full Ablation (Ten Seeds; All Variants Share the "
+          "Outage Budget and MaxMC Curriculum)", "tab:s-refabl", "@{}l" + "c" * 11 + "@{}", hdr, rows,
+          note="Protocol~B and~A averages over the attack scenarios; Worst (C): red-team worst case; Budget: seeds whose "
+               "final validation outage rate is at most $\\kappa=0.05$. $p$: paired $t$-test against IMBANG (uncorrected). "
+               "The random action scores slightly higher by leaking less, at significantly lower service quality.")
+
+
+def tab_restore():
+    d = pd.read_csv("results/restoration_probe_by_seed.csv")
+    lab = {"safe": "Safe-side (IMBANG)", "fixed": "Fixed conservative", "random": "Random", "teacher": "Expert teacher"}
+    rows = []
+    for pol, plab in (("span_nosafe", "GRPO + budget"), ("span", "IMBANG")):
+        for sc in ("strong", "polymorph"):
+            for r, rl in lab.items():
+                x = d[(d.policy == pol) & (d.scenario == sc) & (d.ref == r)]
+                flood = SLAB[sc].replace("$^\\ast$", "")
+                rows.append(f"{plab} & {flood} & {rl} & {100 * x.cancelled.mean():.1f} & "
+                            f"{100 * x.restored.mean():.0f} & {100 * x.ref_worse.mean():.1f} & "
+                            f"{100 * x.span_policy_only.mean():.0f} & {100 * x.span_with_ref.mean():.0f} \\\\")
+        if pol == "span_nosafe":
+            rows.append("\\midrule")
+    hdr = ("Trained policy & Flood & Reference member & Cancelled (\\%) & Restored (\\%) & Reference worse (\\%) & "
+           "Span, policy only (\\%) & Span, with reference (\\%) \\\\")
+    table("tab_restore.tex", "Does the Reference Member Restore the Outage Signal? Probe on Final Checkpoints (Ten Seeds)",
+          "tab:s-restore", "@{}lllccccc@{}", hdr, rows,
+          note="From overload states, 64 contexts are forked into seven stochastic policy members and one reference "
+               "member sharing traffic, for eight windows. Cancelled: all policy members have the same, non-zero outage "
+               "count. Restored: the reference member has fewer outages (share of cancelled groups). Reference worse: "
+               "the reference member has more outages than every policy member. The same policy and traffic are used "
+               "for every reference type.")
+
+
+def tab_upstream():
+    d = pd.read_csv("results/safe_member_check_upstream_by_seed.csv")
+    rows = []
+    for sc in SCEN:
+        x = d[d.scenario == sc]
+        rows.append(f"{SLAB[sc]} & {x.severe_policy.mean():.2f} & {x.severe_safe.mean():.2f} & {x.cd_policy.mean():.4f} & "
+                    f"{x.cd_safe.mean():.4f} & {100 * x.ep_fewer.mean():.1f} & {100 * x.ep_more.mean():.1f} \\\\")
+    hdr = (" & \\multicolumn{2}{c}{Severe / 500} & \\multicolumn{2}{c}{Collateral damage} & "
+           "\\multicolumn{2}{c}{Episodes (\\%)} \\\\\n\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(l){6-7}\n"
+           "Scenario & Policy & Safe & Policy & Safe & Safe fewer & Safe more \\\\")
+    table("tab_upstream.tex", "Assumption A3 Violated: Safe-Side Check with Filtering Upstream of the Bottleneck",
+          "tab:s-upstream", "@{}lcccccc@{}", hdr, rows,
+          note="As Table~\\ref{tab:s-safe}, but congestion is computed on the post-filter load, so weaker filtering can "
+               "itself overload the link. The trained IMBANG policies are unchanged. The ordering of Proposition~2 then "
+               "fails in flash-crowd scenarios, where the safe-shifted copy has more severe windows in some episodes.")
+
+
+def tab_attacker():
+    d = pd.read_csv("results/adaptive_attacker_by_seed.csv")
+    rows = []
+    for m, l in (("Sentinel", "Sentinel"), ("span_cgrpo", "C-GRPO"), ("span", "IMBANG")):
+        x = d[d.defender == m]
+        fam = ", ".join(f"{k.upper()} {100 * x[f'share_{k}'].mean():.0f}\\%" for k in ("http", "udp", "icmp", "syn", "mixed"))
+        rows.append(f"{l} & {pm(*ci95(x.benchmark))} & {pm(*ci95(x.severe), 0)} & {x.leakage.mean():.3f} & "
+                    f"{x.quality.mean():.3f} & {x.score_first.mean():.2f} $\\to$ {x.score_last.mean():.2f} & {fam} \\\\")
+    I = d[d.defender == "span"].set_index("seed").sort_index()
+    S_ = d[d.defender == "Sentinel"].set_index("seed").sort_index()
+    p = paired(I.benchmark.values, S_.benchmark.loc[I.index].values)
+    table("tab_attacker.tex", "Learned Best-Response Attacker Trained Against Each Frozen Defender (Ten Seeds)",
+          "tab:s-attacker", "@{}lccccll@{}",
+          "Defender & Composite & Severe / 500 & Leakage & Quality & Attacker training & Attack families used \\\\", rows,
+          note="A PPO attacker observes the defender's telemetry and chooses family (ICMP included), intensity and "
+               "mutation every window; reward: minus the composite score. 400 updates of 32 episodes $\\times$ 100 windows; "
+               "evaluated on 20 fresh episodes. Attacker training: composite score of the defender at the start and end "
+               f"of training. IMBANG against Sentinel: difference ${p['diff']:+.3f}$, $p={p['t_p']:.2f}$.")
+
+
+def tab_compute():
+    t = pd.read_csv("results/compute_timing_by_seed.csv").groupby("method").mean(numeric_only=True)
+    lab = {"ppo": "PPO + shield", "span_nosafe": "GRPO + budget", "span_cgrpo": "C-GRPO", "span": "\\textbf{IMBANG}"}
+    cols = [("t_update", "Update"), ("t_rollouts", "Rollouts"), ("t_contexts", "Contexts"), ("t_shield_tuning", "Shield tuning"),
+            ("t_curriculum", "Curriculum"), ("t_rule_distillation", "Rule distillation"), ("t_validation", "Validation")]
+    rows = []
+    for m, l in lab.items():
+        r = t.loc[m]
+        cells = [("--" if pd.isna(r[c]) else f"{r[c]:.1f}") for c, _ in cols]
+        rows.append(f"{l} & {r.wall_minutes:.2f} & " + " & ".join(cells) + " \\\\")
+    table("tab_compute.tex", "Training Cost per Run on One Core of an Intel Xeon at 2.1\\,GHz (Seconds per Phase, Mean of Three Seeds)",
+          "tab:s-compute", "@{}l" + "c" * 8 + "@{}",
+          "Method & Wall (min) & " + " & ".join(n for _, n in cols) + " \\\\", rows,
+          note="All runs single-threaded, 500 GRPO iterations or 420 PPO updates ($\\approx$1.35M simulator windows). "
+               "Curriculum: MaxMC regret refresh and archive updates. PPO has no shield tuning, curriculum or rule distillation. "
+               "Retrained IMBANG runs are bit-identical to the reported checkpoints.")
+
+
 def numbers():
     d = pd.read_csv("results/safe_member_check_by_seed.csv")
     n_ep = len(d) * 20
@@ -471,7 +588,8 @@ def numbers():
 def main():
     os.makedirs(FIG, exist_ok=True)
     for fn in (tab_scenarios, tab_hyper, tab_reproduction, tab_protB, tab_protA, tab_tests, tab_methods,
-               tab_redteam, tab_mechanism, tab_safecheck, tab_human, tab_seeds, tab_intensity, figures, numbers):
+               tab_redteam, tab_mechanism, tab_safecheck, tab_human, tab_seeds, tab_intensity, figures, numbers,
+               tab_refablation, tab_restore, tab_upstream, tab_attacker, tab_compute):
         fn()
     print("wrote", OUT)
 
