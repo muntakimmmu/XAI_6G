@@ -91,8 +91,10 @@ def main():
         fn()
     fix_floats()
     trim_restore()
-    for f in ("concept", "dynamics", "intensity", "mechanism"):
-        shutil.copy(f"paper/coml/figures/{f}.pdf", os.path.join(FIG, f"{f}.pdf"))
+    # figures produced by other scripts: concept_example.py --plot, nl_assets.py, icc_assets.py
+    for src in ("paper/coml/figures/concept.pdf", "paper/nl/figures/dynamics.pdf",
+                "paper/nl/figures/intensity.pdf", "paper/icc/figures/mechanism.pdf"):
+        shutil.copy(src, os.path.join(FIG, os.path.basename(src)))
     print("wrote", OUT)
 
 

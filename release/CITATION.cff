@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite the accompanying paper."
+title: "IMBANG: Outage-Constrained Group-Relative Policy Optimisation for Shielded DDoS Mitigation at the Network Edge (code and data)"
+type: software
+license: MIT
+authors:
+  - family-names: Rahaman
+    given-names: Muntakimur
+  - family-names: Mahmud
+    given-names: Azwan
+  - family-names: Chehri
+    given-names: Abdellah
+preferred-citation:
+  type: article
+  title: "IMBANG: Outage-Constrained Group-Relative Policy Optimisation for Shielded DDoS Mitigation at the Network Edge"
+  authors:
+    - family-names: Rahaman
+      given-names: Muntakimur
+    - family-names: Mahmud
+      given-names: Azwan
+    - family-names: Chehri
+      given-names: Abdellah
+  status: submitted
+  year: 2026

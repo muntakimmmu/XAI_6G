@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Build the standalone open-source reproducibility repository for IMBANG.
+#   bash scripts/make_release_repo.sh [target_dir]      (default: ../imbang-ddos)
+# The target receives only what is needed to reproduce the paper: the library, the scripts,
+# the tests, the per-seed results and the trained checkpoints. Paper sources are not included.
+# Scripts are copied with their output root changed from paper/ to outputs/.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+SRC=$PWD
+DST=${1:-../imbang-ddos}
+METHODS="span span_nosafe span_cgrpo span_cgrpo_safe span_entropy span_abscost nscsd ppo grpo_vanilla maxmc_only
+         ref_teacher ref_fixed ref_random ref_safe_random"
+SCRIPTS="train.py run_all.sh evaluate.py span_report.py cliff_probe.py intensity_sweep.py human_in_loop.py
+         mechanism_probe.py diagnostics.py icc_assets.py nl_assets.py safe_member_check.py supp_assets.py
+         coml_assets.py tnsm_assets.py adaptive_attacker.py restoration_probe.py concept_example.py"
+
+mkdir -p "$DST"
+# keep an existing .git (so the repository can be updated in place), replace everything else
+find "$DST" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+mkdir -p "$DST"/{scripts,results,runs/inline}
+
+cp -r nscsd tests "$DST"/
+cp requirements.txt NOTICE "$DST"/
+for s in $SCRIPTS; do
+  sed -e 's#paper/#outputs/#g' "scripts/$s" > "$DST/scripts/$s"
+done
+chmod +x "$DST"/scripts/*.sh
+
+# results: merged ten-seed files only
+mkdir -p "$DST"/results/{full,human,ablation_ref}
+cp results/full/*.csv results/full/*.md "$DST"/results/full/
+cp results/human/*.csv results/human/*.md "$DST"/results/human/
+cp results/ablation_ref/*.csv "$DST"/results/ablation_ref/
+cp results/{cliff_probe_by_seed.csv,cliff_probe_final_by_seed.csv,CLIFF_PROBE.md,CLIFF_PROBE_FINAL.md} "$DST"/results/
+cp results/{intensity_sweep_by_seed.csv,safe_member_check_by_seed.csv,mechanism_probe.csv,MECHANISM.md,DIAGNOSTICS.md} "$DST"/results/
+cp results/{reproduction.csv,headroom.csv,compute_timing_by_seed.csv,concept_example.json} "$DST"/results/
+cp results/{safe_member_check_upstream_by_seed.csv,restoration_probe_by_seed.csv,adaptive_attacker_by_seed.csv} "$DST"/results/
+
+for m in $METHODS; do cp -r runs/inline/$m "$DST"/runs/inline/; done
+
+cp release/README.md release/LICENSE release/CITATION.cff release/gitignore.txt "$DST"/
+mv "$DST"/gitignore.txt "$DST"/.gitignore
+cp release/reproduce_tables_figures.sh "$DST"/scripts/
+chmod +x "$DST"/scripts/reproduce_tables_figures.sh
+
+find "$DST" \( -name __pycache__ -o -name '*.pyc' -o -name .running -o -name .pytest_cache \) -prune -exec rm -rf {} +
+echo "release tree written to $DST ($(du -sh "$DST" --exclude=.git | cut -f1))"
