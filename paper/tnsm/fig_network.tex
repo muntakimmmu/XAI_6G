@@ -1,0 +1,65 @@
+% Deployment scenario drawn as a network diagram (icons from netpics.tex).
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]},
+  lnk/.style={line width=0.7pt, gray!70!black},
+  atk/.style={line width=0.8pt, netred!85, densely dashed},
+  ctl/.style={line width=0.7pt, netblue, densely dotted, ->},
+  tag/.style={inner sep=1pt, align=center},
+  zone/.style={font=\scriptsize\bfseries, anchor=north west, text=gray!60!black},
+  area/.style={draw=gray!45, rounded corners=3pt, fill=gray!4, line width=0.4pt}]
+% ---------------- zones
+\draw[area] (0.0,-1.55) rectangle (3.85,2.05);   \node[zone] at (0.08,2.0) {Radio access};
+\draw[area] (4.05,-1.55) rectangle (7.55,2.05);  \node[zone] at (4.13,2.0) {Mobile core};
+\draw[area, fill=orange!4] (7.75,-1.55) rectangle (17.2,2.05); \node[zone] at (7.83,2.0) {Edge site};
+% ---------------- user equipment (benign) and botnet (attack)
+\pic at (0.55,1.25) {phone};
+\pic at (1.15,1.30) {laptop};
+\pic at (1.85,1.30) {pc};
+\node[tag, text=netblue] at (1.25,0.72) {benign UEs ($L_t$)};
+\pic at (0.55,-0.55) {pc=netred};
+\pic at (1.25,-0.55) {laptop=netred};
+\pic at (1.90,-0.55) {phone=netred};
+\node[tag, text=netred] at (1.25,-1.12) {botnet flood ($A_t$)};
+% ---------------- gNB
+\pic at (3.20,0.30) {tower};
+\node[tag] at (3.20,-0.18) {gNB};
+\draw[lnk] (2.25,1.15) -- (3.02,0.45);
+\draw[atk] (2.15,-0.50) -- (3.02,0.15);
+% ---------------- mobile core: UPF and the bottleneck link
+\draw[lnk] (3.45,0.36) -- node[tag, above]{backhaul} (5.30,0.36);
+\draw[atk] (3.45,0.22) -- (5.30,0.22);
+\pic at (5.65,0.30) {router};
+\node[tag] at (5.65,-0.05) {UPF};
+\draw[line width=1.8pt, gray!70!black] (5.98,0.36) -- (8.55,0.36);
+\draw[atk] (5.98,0.20) -- (8.55,0.20);
+\node[tag] at (7.0,0.62) {bottleneck link, capacity $C$};
+\node[tag, text=netred] at (6.85,-0.08) {benign + attack};
+% ---------------- edge site: switch, scrubber, MEC servers
+\pic at (9.00,0.30) {switch};
+\node[tag] at (9.00,-0.05) {edge switch};
+\draw[lnk] (9.45,0.30) -- (10.55,0.30);
+\pic at (10.95,0.30) {scrubber};
+\node[tag, text=netorange!90!black] at (10.95,-0.13) {scrubber};
+\node[tag, text=netorange!90!black] at (10.95,-0.38) {$(\tau_t,f_t,d_t)$};
+\draw[lnk] (11.35,0.30) -- node[tag, above]{served traffic} (14.45,0.30);
+\pic at (14.85,0.45) {server};
+\pic at (15.45,0.45) {server};
+\pic at (16.05,0.45) {server};
+\node[tag] at (15.45,-0.05) {MEC service};
+\node[tag] at (15.45,-0.32) {service quality $\mathrm{SQ}_t$};
+% ---------------- edge controller hosting the policy and the shield
+\pic at (12.45,1.40) {server};
+\node[tag, font=\scriptsize\itshape] at (12.45,1.88) {edge controller};
+\node[draw=netblue, fill=netblue!8, rounded corners=1.5pt, tag, minimum height=0.62cm, inner sep=2pt] (pol) at (10.65,1.40)
+  {IMBANG policy $\pi_\theta$\\ or distilled rule tree};
+\node[draw=netorange, fill=netorange!10, rounded corners=1.5pt, tag, minimum height=0.62cm, inner sep=2pt] (sh) at (14.35,1.40)
+  {symbolic\\ shield $\mathcal{S}_\phi$};
+\draw[lnk] (pol.east) -- (12.15,1.40);
+\draw[lnk] (12.75,1.40) -- (sh.west);
+% telemetry and actuation
+\draw[ctl] (9.00,0.48) -- node[tag, right, pos=0.45]{telemetry $\mathbf{o}_t$} (9.00,1.40) -- (pol.west);
+\draw[ctl] (sh.south) -- ++(0,-0.30) -| node[tag, above, pos=0.25]{repaired action $a_t$} (11.15,0.55);
+% ---------------- legend
+\draw[lnk] (0.15,-1.85) -- ++(0.45,0) node[tag, right]{benign traffic};
+\draw[atk] (2.45,-1.85) -- ++(0.45,0) node[tag, right]{attack traffic};
+\draw[ctl] (4.75,-1.85) -- ++(0.45,0) node[tag, right]{control loop (telemetry, action)};
+\end{tikzpicture}

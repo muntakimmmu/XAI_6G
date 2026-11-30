@@ -1,0 +1,73 @@
+% Network icons drawn in TikZ (no external fonts or images).
+% Each pic is centred on its coordinate and is roughly 0.6-0.9 cm wide at scale 1.
+\usetikzlibrary{shapes.symbols,shapes.geometric,calc,arrows.meta,positioning}
+\definecolor{netblue}{RGB}{38,92,160}
+\definecolor{netred}{RGB}{178,34,34}
+\definecolor{netgray}{RGB}{90,90,90}
+\definecolor{netgreen}{RGB}{30,120,60}
+\definecolor{netorange}{RGB}{205,110,20}
+\tikzset{
+  % desktop computer: monitor, stand and base
+  pics/pc/.style={code={
+    \draw[#1, fill=white, line width=0.5pt, rounded corners=0.6pt] (-0.30,-0.06) rectangle (0.30,0.34);
+    \fill[#1!25] (-0.25,-0.01) rectangle (0.25,0.29);
+    \draw[#1, line width=0.5pt] (0,-0.06) -- (0,-0.16);
+    \draw[#1, fill=#1!40, line width=0.5pt] (-0.14,-0.19) rectangle (0.14,-0.16);
+  }},
+  pics/pc/.default=netblue,
+  % laptop
+  pics/laptop/.style={code={
+    \draw[#1, fill=white, line width=0.5pt, rounded corners=0.5pt] (-0.24,-0.02) rectangle (0.24,0.30);
+    \fill[#1!25] (-0.20,0.02) rectangle (0.20,0.26);
+    \draw[#1, fill=#1!40, line width=0.5pt] (-0.32,-0.10) -- (0.32,-0.10) -- (0.26,-0.02) -- (-0.26,-0.02) -- cycle;
+  }},
+  pics/laptop/.default=netblue,
+  % smartphone
+  pics/phone/.style={code={
+    \draw[#1, fill=white, line width=0.5pt, rounded corners=1.2pt] (-0.10,-0.18) rectangle (0.10,0.18);
+    \fill[#1!25] (-0.075,-0.12) rectangle (0.075,0.14);
+    \fill[#1] (0,-0.155) circle (0.012);
+  }},
+  pics/phone/.default=netblue,
+  % rack server: three stacked units with drive slots and LEDs
+  pics/server/.style={code={
+    \foreach \k in {0,1,2}{
+      \draw[netgray, fill=gray!12, line width=0.5pt, rounded corners=0.5pt] (-0.26,{-0.27+0.18*\k}) rectangle (0.26,{-0.11+0.18*\k});
+      \draw[netgray!70] (-0.20,{-0.19+0.18*\k}) -- (0.08,{-0.19+0.18*\k});
+      \fill[netgreen] (0.17,{-0.19+0.18*\k}) circle (0.022);
+    }
+  }},
+  % switch: flat box (Cisco-style) with crossing arrows on top
+  pics/switch/.style={code={
+    \draw[netblue, fill=netblue!15, line width=0.5pt] (-0.42,-0.10) rectangle (0.30,0.04);
+    \draw[netblue, fill=netblue!30, line width=0.5pt] (-0.42,0.04) -- (-0.30,0.14) -- (0.42,0.14) -- (0.30,0.04) -- cycle;
+    \draw[netblue, fill=netblue!22, line width=0.5pt] (0.30,-0.10) -- (0.42,0.00) -- (0.42,0.14) -- (0.30,0.04) -- cycle;
+    \draw[white, line width=0.6pt, -{Stealth[length=0.6mm]}] (-0.24,0.075) -- (0.06,0.075);
+    \draw[white, line width=0.6pt, -{Stealth[length=0.6mm]}] (0.20,0.105) -- (-0.10,0.105);
+  }},
+  % router: short cylinder with four arrows on top
+  pics/router/.style={code={
+    \draw[netblue, fill=netblue!15, line width=0.5pt] (-0.30,0.0) -- (-0.30,-0.12) arc[start angle=180, end angle=360, x radius=0.30, y radius=0.09] -- (0.30,0.0);
+    \draw[netblue, fill=netblue!30, line width=0.5pt] (0,0) ellipse[x radius=0.30, y radius=0.09];
+    \foreach \a in {20,110,200,290}{
+      \draw[white, line width=0.55pt, -{Stealth[length=0.55mm]}] (0,0) -- ++(\a:0.15 and 0.05);
+    }
+  }},
+  % cellular base station: lattice mast with radio waves
+  pics/tower/.style={code={
+    \draw[netgray, line width=0.6pt] (-0.16,-0.30) -- (0,0.22) -- (0.16,-0.30);
+    \draw[netgray, line width=0.4pt] (-0.11,-0.14) -- (0.11,-0.14) (-0.06,0.02) -- (0.06,0.02) (-0.11,-0.14) -- (0.06,0.02) (0.11,-0.14) -- (-0.06,0.02);
+    \fill[netgray] (0,0.24) circle (0.03);
+    \foreach \r in {0.10,0.17}{
+      \draw[netgray, line width=0.45pt] ([shift={(40:\r)}]0,0.24) arc[start angle=40, end angle=-40, radius=\r];
+      \draw[netgray, line width=0.45pt] ([shift={(140:\r)}]0,0.24) arc[start angle=140, end angle=220, radius=\r];
+    }
+  }},
+  % scrubbing appliance / firewall: brick wall in a 1U box
+  pics/scrubber/.style={code={
+    \draw[netorange, fill=netorange!12, line width=0.6pt, rounded corners=0.6pt] (-0.36,-0.20) rectangle (0.36,0.20);
+    \foreach \y in {-0.10,0.0,0.10}{ \draw[netorange!80] (-0.36,\y) -- (0.36,\y); }
+    \foreach \x in {-0.18,0.0,0.18}{ \draw[netorange!80] (\x,-0.20) -- (\x,-0.10) (\x,0.0) -- (\x,0.10); }
+    \foreach \x in {-0.27,-0.09,0.09,0.27}{ \draw[netorange!80] (\x,-0.10) -- (\x,0.0) (\x,0.10) -- (\x,0.20); }
+  }},
+}

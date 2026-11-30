@@ -1,0 +1,24 @@
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]},
+  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2pt, minimum height=7mm, fill=white},
+  ag/.style={box, fill=blue!7, draw=blue!60!black},
+  tr/.style={box, fill=gray!8, draw=gray!70}, sf/.style={box, fill=green!8, draw=green!45!black}]
+
+\node[tr, text width=19mm] (cur) at (0.75, 1.55) {MaxMC curriculum\\(360 attack levels)};
+\node[tr, text width=19mm] (fork) at (0.75, 0.05) {Warm up, fork into $G$ members sharing traffic};
+\node[box, text width=27mm, align=left] (grp) at (3.85, 0.05) {Group of $G=8$:\\ 4 policy samples\\ \textbf{1 safe-side member} $(\tilde\tau,f,\tilde d)$\\ 2 shield probes, 1 elite};
+\node[ag, text width=22mm] (upd) at (7.25, 0.05) {$R_g=O_g-\lambda K_g$,\\ $\hat A_g$ by group centring;\\ update $\theta$};
+\node[sf, text width=27mm] (val) at (5.9, 1.65) {Every 20 iterations: validate,\\ $\lambda\leftarrow[\lambda+\eta_\lambda(\hat\sigma-\kappa)]^+$,\\ feasibility-first champion};
+\node[tr, text width=17mm] (cert) at (2.85, 1.65) {Certified shield tuning, rule distillation};
+\draw[->] (cur) -- (fork);
+\draw[->] (fork) -- (grp);
+\draw[->] (grp) -- (upd);
+\draw[->] (upd.north) -- (upd.north |- val.south);
+\draw[->] (val.west) -- (cert.east);
+\draw[->] (cert.west) -- (cur.east);
+\end{tikzpicture}}
+\caption{IMBANG training in simulation. Each GRPO group replays one traffic realisation; one slot holds the safe-side member, which makes the outage price $\lambda$ act on the update. The champion $\theta^\star$, the certified shield constants $\phi^\star$ and the distilled rules are deployed on the edge controller of Fig.~\ref{fig:network}.}
+\label{fig:training}
+\end{figure}
