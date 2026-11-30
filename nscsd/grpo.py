@@ -89,6 +89,12 @@ class Config:
     # group normalisation) or "channel" (Constrained GRPO, arXiv 2602.05863: standardise objective and
     # cost separately, then combine A = A_obj - lam * A_cost)
     cost_norm: str = "reward"
+    # what fills the reference slot when safe_member is on (reviewer ablation):
+    # "safe"    the policy's own sample moved along the monotone safety direction (IMBANG)
+    # "fixed"   a state-independent conservative action (threshold 0.4, drop 0.1: PanicGuard's constants)
+    # "random"  a uniformly random action
+    # "teacher" an external expert: Sentinel's released policy for the same seed (reference-sample style)
+    ref_member: str = "safe"
 
 
 class _Stepper:
@@ -128,6 +134,15 @@ def train(cfg: Config, log=print):
     history, env_steps, rollbacks, bad = [], 0, 0, 0
     best_tree, best_tree_score, best_tree_fid = None, -np.inf, None
     t0 = time.time()
+    timing = dict(contexts=0.0, rollouts=0.0, update=0.0, validation=0.0, shield_tuning=0.0,
+                  rule_distillation=0.0, curriculum=0.0)
+    restore_log = []  # per iteration: (share of groups cancelled without the reference member, share restored)
+    teacher = None
+    if cfg.safe_member and cfg.ref_member == "teacher":
+        import os
+        from .paths import SENTINEL_MODELS
+        from .policy import load_sentinel_defender
+        teacher = load_sentinel_defender(os.path.join(SENTINEL_MODELS, f"best_benchmark_defender_seed{cfg.seed}.pt"))
 
     # Seed the archive with symbolic programs so regret is informative from the start.
     if cfg.discovery or cfg.elite:
@@ -138,6 +153,7 @@ def train(cfg: Config, log=print):
 
     for it in range(1, cfg.iters + 1):
         # ---------------- 1. contexts ----------------
+        _t = time.perf_counter()
         replay_p = cfg.replay_p if cfg.discovery else 0.0
         scen = curriculum.sample(cfg.B, replay_p)
         W = int(rng.integers(0, cfg.warmup_max + 1))
@@ -185,6 +201,8 @@ def train(cfg: Config, log=print):
                     elite_rows[b * cfg.G + cfg.G - 1] = True
                     elites.setdefault(id(e), (e, []))[1].append(b * cfg.G + cfg.G - 1)
 
+        timing["contexts"] += time.perf_counter() - _t
+        _t = time.perf_counter()
         # ---------------- 3. group rollouts ----------------
         O, A_thr, A_focus, A_drop = [], [], [], []
         R, Csev = np.zeros(n), np.zeros(n)
@@ -197,9 +215,20 @@ def train(cfg: Config, log=print):
                 el_thr[rows], el_focus[rows], el_drop[rows] = a
             thr, focus, drop = stepper.act(policy, obsG, elite_rows,
                                            (el_thr[elite_rows], el_focus[elite_rows], el_drop[elite_rows]))
-            if u_safe is not None:  # collateral damage never increases as drop falls / threshold rises
+            if u_safe is not None and cfg.ref_member == "safe":  # CD never increases as drop falls / threshold rises
                 drop = np.where(safe_rows, drop * u_safe, drop)
                 thr = np.where(safe_rows, thr + (1 - thr) * (1 - u_safe), thr)
+            elif u_safe is not None and cfg.ref_member == "fixed":
+                drop = np.where(safe_rows, 0.1, drop)
+                thr = np.where(safe_rows, 0.4, thr)
+            elif u_safe is not None and cfg.ref_member == "random":
+                drop = np.where(safe_rows, rng.uniform(0.01, 0.99, n), drop)
+                thr = np.where(safe_rows, rng.uniform(0.01, 0.99, n), thr)
+                focus = np.where(safe_rows, rng.integers(0, 3, n), focus)
+            elif u_safe is not None and cfg.ref_member == "teacher":
+                t_thr, t_focus, t_drop = teacher.act(obsG[safe_rows], deterministic=True)
+                thr, focus, drop = thr.copy(), focus.copy(), drop.copy()
+                thr[safe_rows], focus[safe_rows], drop[safe_rows] = t_thr, t_focus, t_drop
             O.append(obsG); A_thr.append(thr); A_focus.append(focus); A_drop.append(drop)
             action, rep = stepper.deploy(obsG, thr, focus, drop, kw_rows)
             obsG, info = E.step(obsG, t, tapeG, (sched[0][:, t], sched[1][:, t], sched[2][:, t]),
@@ -225,11 +254,22 @@ def train(cfg: Config, log=print):
             adv = adv - lam * adv_c
         # fraction of groups whose members differ in severe-outage count (cost visible to the gradient)
         span_rate = float((Csev.reshape(cfg.B, cfg.G).max(1) != Csev.reshape(cfg.B, cfg.G).min(1)).mean())
+        if safe_rows.any():  # does the reference member restore the outage signal in cancelled groups?
+            Cg, Sg = Csev.reshape(cfg.B, cfg.G), safe_rows.reshape(cfg.B, cfg.G)
+            Mg = ~(Sg | elite_rows.reshape(cfg.B, cfg.G))
+            lo = np.where(Mg, Cg, np.inf).min(1)
+            hi = np.where(Mg, Cg, -np.inf).max(1)
+            cancelled = (lo == hi) & (lo > 0)          # every policy member had the same, non-zero outage count
+            ref_k = np.where(Sg, Cg, 0).sum(1)
+            restored = cancelled & (ref_k < lo)        # the reference member avoided some of those outages
+            restore_log.append((float(cancelled.mean()), float(restored.sum() / max(1, cancelled.sum()))))
         span_log.append(span_rate)
         sev_log.append(float(Csev[~(elite_rows | safe_rows)].mean() / cfg.H))
         if eps is not None:  # group-relative evolution-strategy direction for the shield
             probe_dir += (adv[probe_rows, None] * eps[probe_rows]).sum(0)
 
+        timing["rollouts"] += time.perf_counter() - _t
+        _t = time.perf_counter()
         # ---------------- 4. GRPO update ----------------
         obs_t = torch.as_tensor(np.concatenate(O), dtype=torch.float32)
         thr_t = torch.as_tensor(np.concatenate(A_thr), dtype=torch.float32).clamp(1e-4, 1 - 1e-4)
@@ -267,17 +307,22 @@ def train(cfg: Config, log=print):
                 opt.step()
                 stats["pg"] += pg.item(); stats["ent"] += ent.item(); stats["el"] += float(el_loss.detach())
 
+        timing["update"] += time.perf_counter() - _t
         # ---------------- 5. discovery step ----------------
         if it % cfg.eval_every == 0 or it == cfg.iters:
+            _t = time.perf_counter()
             det = NetDefender(copy.deepcopy(policy), shielded=cfg.shield, shield_kw=dict(stepper.shield_kw))
             v, per = validation_score(det, cfg.seed, physics=cfg.physics, sev_w=cfg.sev_w)
+            timing["validation"] += time.perf_counter() - _t
             shield_acc = 0
+            _t = time.perf_counter()
             if cfg.shield and cfg.shield_discovery:
                 kw, v_new, per_new = discover_shield(det, v, rng, cfg, probe_dir)
                 probe_dir = np.zeros(len(BOUNDS))
                 if kw is not None:
                     stepper.shield_kw, det.shield_kw, v, per, shield_acc = kw, dict(kw), v_new, per_new, 1
                     shield_log.append(dict(iter=it, val=v, **kw))
+            timing["shield_tuning"] += time.perf_counter() - _t
             if cfg.sev_budget >= 0:  # dual ascent: the budget is defined on the operator's validation battery
                 lam = max(0.0, lam + cfg.lam_lr * (per["sev_mean"] - cfg.sev_budget))
             if cfg.sev_budget >= 0:  # feasibility first, then composite
@@ -301,6 +346,7 @@ def train(cfg: Config, log=print):
                 ref = copy.deepcopy(champion)
 
             tree_v = np.nan
+            _t = time.perf_counter()
             if cfg.crystallize:
                 tree, fid = crystallize(det, rng, physics=cfg.physics)
                 if not cfg.shield:
@@ -309,6 +355,8 @@ def train(cfg: Config, log=print):
                 if tree_v > best_tree_score:
                     best_tree, best_tree_score, best_tree_fid = tree, tree_v, fid
 
+            timing["rule_distillation"] += time.perf_counter() - _t
+            _t = time.perf_counter()
             n_ins, regret_mean = 0, 0.0
             if cfg.curriculum == "maxmc_discrete":
                 curriculum.refresh(det, cfg.seed * 1000 + 7, cfg.physics, cfg.sev_w)  # same CRN every refresh
@@ -333,7 +381,11 @@ def train(cfg: Config, log=print):
                 if cfg.discovery:
                     curriculum.update(cands, regret[len(pool):], regret[: len(pool)])
 
-            rec = dict(iter=it, env_steps=env_steps, val=v, champion=champion_score, champion_iter=champion_iter,
+            timing["curriculum"] += time.perf_counter() - _t
+            rl = restore_log[-cfg.eval_every:]
+            rec = dict(cancel_rate=float(np.mean([a for a, _ in rl])) if rl else np.nan,
+                       restore_rate=float(np.mean([b for _, b in rl])) if rl else np.nan,
+                       iter=it, env_steps=env_steps, val=v, champion=champion_score, champion_iter=champion_iter,
                        shield_accept=shield_acc, lam=lam,
                        span_rate=float(np.mean(span_log[-cfg.eval_every:])),
                        train_sev=float(np.mean(sev_log[-cfg.eval_every:])), **{f"shield_{k}": x for k, x in stepper.shield_kw.items()},
@@ -349,7 +401,7 @@ def train(cfg: Config, log=print):
     return dict(policy=policy, champion=champion, champion_score=champion_score, champion_shield=champion_kw,
                 final_shield=dict(stepper.shield_kw), shield_log=shield_log, best_tree=best_tree,
                 best_tree_score=best_tree_score, best_tree_fid=best_tree_fid, history=history,
-                archive=archive, config=asdict(cfg))
+                archive=archive, config=asdict(cfg), timing=timing, minutes=(time.time() - t0) / 60)
 
 
 class _ScoreCache:

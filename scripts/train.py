@@ -48,6 +48,10 @@ VARIANTS = {
     "span_abscost": dict(curriculum="maxmc_discrete", sev_budget=0.05, cost_norm="absolute"),
     # both cost-visibility mechanisms together: channel-normalised cost + safe-side member
     "span_cgrpo_safe": dict(curriculum="maxmc_discrete", sev_budget=0.05, cost_norm="channel", safe_member=True),
+    # reviewer ablation: what fills the reference slot (IMBANG = "safe")
+    "ref_fixed": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True, ref_member="fixed"),
+    "ref_random": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True, ref_member="random"),
+    "ref_teacher": dict(curriculum="maxmc_discrete", sev_budget=0.05, safe_member=True, ref_member="teacher"),
 }
 
 
@@ -93,6 +97,9 @@ def main():
             f.write(describe(res["best_tree"]))
         meta["tree_score"] = float(res["best_tree_score"])
         meta["tree_fidelity"] = {k: float(v) for k, v in res["best_tree_fid"].items()}
+    if res.get("timing") is not None:
+        meta["timing_seconds"] = {k: float(v) for k, v in res["timing"].items()}
+        meta["wall_minutes"] = float(res["minutes"])
     if res.get("archive") is not None:
         meta["archive"] = res["archive"].composition()
     with open(os.path.join(out, "meta.json"), "w") as f:

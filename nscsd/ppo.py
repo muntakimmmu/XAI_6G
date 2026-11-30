@@ -6,6 +6,7 @@ from that of simply removing Sentinel's co-evolving attacker.
 from __future__ import annotations
 
 import copy
+import time
 from dataclasses import asdict, dataclass
 
 import numpy as np
@@ -48,7 +49,9 @@ def train_ppo(cfg: PPOConfig, log=print):
     champion, champion_score, champion_iter = copy.deepcopy(net), -np.inf, 0
     history, env_steps = [], 0
     n, T = cfg.n_envs, cfg.T
+    timing, t0 = dict(rollouts=0.0, update=0.0, validation=0.0), time.time()
     for u in range(1, cfg.updates + 1):
+        _t = time.perf_counter()
         scen = S.random_scenarios(rng, n)
         (typ, inten, mut), tape = S.contexts(rng, scen, T)
         obs = E.initial_obs(tape.legit0)
@@ -61,6 +64,8 @@ def train_ppo(cfg: PPOConfig, log=print):
                                np.zeros(n, bool), cfg.physics)
             RW.append(info[cfg.reward] - cfg.shield_penalty * rep)
         env_steps += n * T
+        timing["rollouts"] += time.perf_counter() - _t
+        _t = time.perf_counter()
         obs_t = torch.as_tensor(np.stack(O), dtype=torch.float32)          # (T, n, 12)
         with torch.no_grad():
             v = net.critic(obs_t).squeeze(-1).numpy()
@@ -96,8 +101,11 @@ def train_ppo(cfg: PPOConfig, log=print):
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(net.parameters(), 0.5)
                 opt.step()
+        timing["update"] += time.perf_counter() - _t
         if u % cfg.eval_every == 0 or u == cfg.updates:
+            _t = time.perf_counter()
             val, per = validation_score(NetDefender(copy.deepcopy(net), shielded=True), cfg.seed, physics=cfg.physics)
+            timing["validation"] += time.perf_counter() - _t
             if val > champion_score:
                 champion, champion_score, champion_iter = copy.deepcopy(net), val, u
             history.append(dict(iter=u, env_steps=env_steps, val=val, champion=champion_score,
@@ -105,4 +113,4 @@ def train_ppo(cfg: PPOConfig, log=print):
             log(f"[ppo seed {cfg.seed}] upd {u:4d} steps {env_steps/1e6:.2f}M val {val:+.3f} "
                 f"champ {champion_score:+.3f}@{champion_iter}")
     return dict(policy=net, champion=champion, champion_score=champion_score, history=history,
-                config=asdict(cfg), best_tree=None)
+                config=asdict(cfg), best_tree=None, timing=timing, minutes=(time.time() - t0) / 60)
