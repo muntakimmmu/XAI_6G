@@ -61,3 +61,44 @@ Target length: 10-12 pages (10 free; US$220 per extra page up to 16).
 - Author biographies: required for the final version (they count towards the page limit).
 - Disclosure: A. Chehri is a co-author of Sentinel; repeat in the cover letter.
 - TNSM does not consider a resubmission of a paper it has rejected: the first submission counts.
+
+## 5. How the reference papers tell their story (narrative style)
+
+**Introduction as an argument, not a list.** Each introduction moves through the same five steps:
+1. *Stakes in the operator's world.* LUCID opens with concrete outages (the Dyn/Mirai and GitHub
+   memcached attacks) before any technique; Hammar & Stadler open with how security strategy is set
+   in practice today and why that practice is straining.
+2. *What the field has tried, and the turn.* One or two sentences per line of work, each ending in
+   a "however": LUCID ("Traditional signature-based ... cannot react to new attacks. Existing
+   statistical ... are constrained by ..."), Hammar ("While encouraging results have been obtained
+   ..., key challenges remain. Chief among them is ... Another challenge is ...").
+3. *Why this idea now.* The technique is motivated by what it makes possible ("These successes ...
+   motivate us to employ CNNs"; "This formulation enables us to gain insight into the structure of
+   optimal strategies").
+4. *"In this paper, we ..."* A paragraph that tells the approach as a short story, with a figure,
+   and names its benefits ("Two benefits of this method are ...").
+5. *Contributions, then roadmap*, and, where relevant, how the paper relates to the authors' earlier
+   work.
+
+**Use case before formalism.** Hammar's Section II describes the actors in plain language (the
+operator "which we call the defender", the attacker's goals and options) before any equation.
+
+**Results as a guided walk.** Sections open by linking to what was just shown and saying where
+they go next ("Having seen in the previous section that PHaul is reliable to small changes ...,
+in this section we deepen our evaluation in two directions. First, ... Second, ..."). Each
+experiment follows *question -> setup -> what the figure shows -> why*. Numbers are embedded in
+sentences that interpret them, not stacked.
+
+**Discussion that interprets.** "From the results presented ... we can conclude that ..."; key
+findings enumerated, each followed by an explanation ("This finding can be explained by ...");
+limitations stated together with what still gives confidence ("While we have not evaluated ...,
+the fact that ... gives us confidence ...").
+
+**Voice.** First person plural; motivation before mechanism; causal connectives ("because",
+"this is why", "as a result"); varied sentence length; few bracketed labels or bold run-in heads
+in running text; measured evaluative words ("promising", "worrying", "encouraging") used sparingly.
+
+**What this means for our manuscript.** Replace labelled challenge lists and stacked numbers with
+an argued introduction; open every section and result with a sentence that says why it is there;
+pair each result with its explanation; let the discussion draw conclusions rather than repeat
+numbers; keep every number and claim exactly as verified.

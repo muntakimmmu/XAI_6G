@@ -61,6 +61,24 @@ def fix_floats():
         open(p, "w").write(s)
 
 
+def trim_restore():
+    """Keep the budget-only rows of the restoration probe; IMBANG's own rows show the same ordering."""
+    p = os.path.join(OUT, "tab_restore.tex")
+    lines = open(p).read().split("\n")
+    out, seen_body = [], False
+    for ln in lines:
+        if ln.startswith("IMBANG &"):
+            continue
+        out.append(ln)
+    s = "\n".join(out)
+    i = s.rindex("\\midrule\n\\bottomrule")
+    s = s[:i] + "\\bottomrule" + s[i + len("\\midrule\n\\bottomrule"):]
+    s = s.replace("The same policy and traffic are used for every reference type.",
+                  "The same policy and traffic are used for every reference type. Rows: final GRPO + budget checkpoints; "
+                  "IMBANG's own checkpoints show the same ordering (released data).")
+    open(p, "w").write(s)
+
+
 def main():
     os.makedirs(FIG, exist_ok=True)
     SA.OUT, SA.FIG, SA.table = OUT, FIG, table
@@ -72,6 +90,7 @@ def main():
                SA.tab_attacker, SA.tab_compute, SA.tab_methods, SA.tab_human, SA.figures, SA.numbers):
         fn()
     fix_floats()
+    trim_restore()
     for f in ("concept", "dynamics", "intensity", "mechanism"):
         shutil.copy(f"paper/coml/figures/{f}.pdf", os.path.join(FIG, f"{f}.pdf"))
     print("wrote", OUT)
