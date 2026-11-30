@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Resumable driver for Sentinel at IMBANG's learning budget (seed-level resume).
+# Resumable driver for Sentinel retrained with its own code.
 #   bash scripts/sentinel_long_resume.sh
-# Jobs: Sentinel retrained at 13,500 generations (1.35M learning windows, IMBANG's budget) and at its
-# published 2,000 generations (0.2M windows), seeds 42-51. The 0.2M retrains are the same-machine
-# control: Sentinel's released run diverges from a retrain from generation 27 on (floating-point
-# differences between machines), so the budget effect is measured between retrains. Sentinel's script cannot save
-# its state mid-run, so an unfinished seed restarts from scratch; runs are deterministic, so the
-# result is the same. Each finished job writes DONE and is committed and pushed at once, so a fresh
-# machine (git pull of the branch) resumes with only the missing seeds.
+# Jobs, seeds 42-51: 13,500 generations (1.35M learning windows, IMBANG's budget) and 2,000 generations
+# (0.2M windows, Sentinel's published budget). The 0.2M retrains are the same-machine control:
+# Sentinel's released run diverges from a retrain from generation 27 on (floating-point differences
+# between machines), so the budget effect is measured between retrains.
+# Interruptions: scripts/sentinel_long.py saves the complete training state every 250 generations and
+# an interrupted job resumes from its last snapshot with an identical result. Each finished job
+# writes DONE and is committed and pushed at once, so a fresh machine (git pull of the branch)
+# resumes with only the missing jobs.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -23,9 +24,10 @@ python -c "import tqdm, yaml" 2>/dev/null || python -m pip install -q tqdm pyyam
 job() {  # kind generations seed
   local kind=$1 gens=$2 seed=$3 out=$D/$1_seed$3
   [ -f $out/DONE ] && { echo "$kind seed $seed already done"; return; }
-  rm -rf $out
-  if python scripts/sentinel_long.py --generations $gens --seeds $seed --out $out > $D/logs/${kind}_seed$seed.log 2>&1; then
+  [ -f $out/resume_state.pt ] || rm -rf $out      # keep a partial run that can be resumed
+  if python scripts/sentinel_long.py --generations $gens --seeds $seed --out $out >> $D/logs/${kind}_seed$seed.log 2>&1; then
     date -u +%FT%TZ > $out/DONE
+    rm -f $out/resume_state.pt
     ( flock 9
       git add -f $out $D/logs/${kind}_seed$seed.log
       git commit -q -m "Sentinel retrained for $gens generations, seed $seed

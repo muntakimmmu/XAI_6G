@@ -20,6 +20,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--generations", type=int, required=True)
 ap.add_argument("--seeds", type=int, nargs="+", default=list(range(42, 52)))
 ap.add_argument("--out", required=True)
+ap.add_argument("--snapshot_every", type=int, default=250,
+                help="save the complete training state every N generations so that an interrupted run "
+                     "resumes exactly where it stopped (0 disables)")
 args = ap.parse_args()
 
 src_path = os.path.join(SENTINEL_REPO, "training", "train_ppo.py")
@@ -29,6 +32,35 @@ patches = {
         f"        seeds         = {args.seeds!r}\n        generations   = {args.generations}\n",
     'run_dir = f"outputs/run_{run_id}_{args.mode}"': f"run_dir = {os.path.abspath(args.out)!r}",
 }
+# Resumable training. At the start of every N-th generation the complete state of the run is saved:
+# environment, defender and attacker (networks, optimisers, buffers), Hall of Fame, checkpoint
+# trackers, logged metrics and the NumPy, Python and PyTorch random-number states. A restarted run
+# loads it and continues from that generation. Training is deterministic, so a resumed run is
+# identical to an uninterrupted one.
+STATE_VARS = ("env attacker defender hall_of_fame_attackers historical_eval_attackers "
+              "best_historical_performance rolling_metrics best_overall_score best_leakage_score "
+              "best_severe_score best_benchmark_score best_overall_gen best_leakage_gen best_severe_gen "
+              "best_benchmark_gen early_metrics late_metrics all_metrics forgetting_metrics "
+              "checkpoint_records stability_records").split()
+if args.snapshot_every > 0:
+    assert len(args.seeds) == 1, "resumable runs train one seed per process"
+    restore = "".join(f"            {v} = _S[{v!r}]\n" for v in STATE_VARS)
+    save = ", ".join(f"{v!r}: {v}" for v in STATE_VARS)
+    patches["        for gen in tqdm(range(generations)):\n"] = (
+        "        _snap = os.path.join(run_dir, 'resume_state.pt')\n"
+        "        _start = 0\n"
+        "        if os.path.exists(_snap):\n"
+        "            _S = torch.load(_snap, weights_only=False)\n"
+        + restore +
+        "            np.random.set_state(_S['np_rng']); random.setstate(_S['py_rng']); torch.set_rng_state(_S['torch_rng'])\n"
+        "            _start = _S['gen']\n"
+        "            print(f'resuming at generation {_start}', flush=True)\n"
+        "        for gen in tqdm(range(_start, generations)):\n"
+        f"            if gen > _start and gen % {args.snapshot_every} == 0:\n"
+        "                torch.save({" + save + ", 'np_rng': np.random.get_state(), 'py_rng': random.getstate(), "
+        "'torch_rng': torch.get_rng_state(), 'gen': gen}, _snap + '.tmp')\n"
+        "                os.replace(_snap + '.tmp', _snap)\n")
+
 for old, new in patches.items():
     assert src.count(old) == 1, f"Sentinel's training script has changed: {old!r}"
     src = src.replace(old, new)
