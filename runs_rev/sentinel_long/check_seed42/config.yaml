@@ -1,0 +1,24 @@
+attacker_lr: 0.0001
+checkpoint_scores:
+  benchmark: mean(quality - leakage - 0.5*severe_rate - 0.25*degraded_rate)
+  leakage: -mean(attack_leakage)
+  overall: mean(quality - leakage - 0.5*severe_rate)
+  pareto: mean(quality) + mean(1-leakage) - 0.5*mean(severe_rate)
+  safety: -mean(severe_outage_rate)
+clip_range: 0.2
+defender_lr: 0.0001
+disable_hof: false
+entropy_coef: 0.005
+generations: 2000
+hof_interval: 50
+icmp_max_threshold: 0.5
+icmp_min_drop_prob: 0.5
+max_grad_norm: 0.5
+mode: paper
+obs_dim: 12
+seeds:
+- 42
+shield_penalty_weight: 0.1
+val_episodes: 10
+val_interval: 50
+value_coef: 0.5
