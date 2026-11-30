@@ -1,12 +1,12 @@
 IMBANG -- IEEE TNSM submission bundle
 =====================================
 
-overleaf/          LaTeX sources in the official IEEE Transactions template (IEEEtran.cls V1.8b,
+overleaf/          LaTeX sources in the official IEEE Transactions template (IEEEtran.cls V1.8b, IEEE revision 2023-02-27,
                    shipped in the folder); upload it (or a zip of it) as one Overleaf project.
                    Two documents compile in the same project with pdfLaTeX (references are inlined;
                    refs.bib is included for completeness):
                      imbang_tnsm.tex                 manuscript (10 pages)
-                     imbang_tnsm_supplementary.tex   supplementary material (14 pages, numbered S1, S2, ...)
+                     imbang_tnsm_supplementary.tex   supplementary material (15 pages, numbered S1, S2, ...)
                    Shared files: refs.bib, numbers.tex, tab_*.tex, fig_*.tex, netpics.tex, figures/;
                    supp/ holds the extended tables used only by the supplementary material.
                    Set the main document to imbang_tnsm.tex in Overleaf (Menu > Main document).

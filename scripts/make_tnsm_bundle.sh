@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 REL=${1:-../imbang-ddos}
 B=dist/IMBANG_TNSM_submission
 TEX=paper/tnsm
-CLS=${IEEETRAN_CLS:-$(kpsewhich IEEEtran.cls)}
+CLS=$TEX/IEEEtran.cls   # official IEEE Transactions template class (2023-02-27 revision of V1.8b)
 rm -rf "$B" "$B.zip"; mkdir -p "$B"/{overleaf,pdf,reproducibility}
 
 # 1. compile once with BibTeX to obtain the .bbl files
