@@ -44,8 +44,13 @@ for b in b200k b600k; do mkdir -p "$DST"/runs_rev/$b/inline; cp -r runs_rev/$b/i
 # Sentinel retrained with its own code for 2,000 and 13,500 generations (scripts/sentinel_long.py):
 # checkpoints, validation logs and metrics; resume snapshots and console logs are not shipped
 mkdir -p "$DST"/runs_rev/sentinel_long
-cp -r runs_rev/sentinel_long/{check,long}_seed* "$DST"/runs_rev/sentinel_long/
-find "$DST"/runs_rev/sentinel_long -name resume_state.pt -delete
+# only the evaluated defender checkpoints (best composite, lowest outage, final) and the logs
+for d in runs_rev/sentinel_long/{check,long}_seed*; do
+  s=${d##*_seed}; o="$DST"/runs_rev/sentinel_long/$(basename $d)
+  mkdir -p "$o"/models
+  cp $d/*.csv $d/config.yaml $d/DONE "$o"/
+  for m in best_benchmark_defender best_safety_defender defender; do cp $d/models/${m}_seed$s.pt "$o"/models/; done
+done
 
 cp release/README.md release/LICENSE release/CITATION.cff release/gitignore.txt "$DST"/
 mv "$DST"/gitignore.txt "$DST"/.gitignore
