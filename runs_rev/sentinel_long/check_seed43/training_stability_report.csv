@@ -1,0 +1,2 @@
+seed,stability_window,best_overall_gen,best_overall_score,best_leakage_gen,best_leakage_score,best_safety_gen,best_safety_score,best_benchmark_gen,best_benchmark_score,final_gen,early_quality,early_leakage,late_quality,late_leakage,quality_delta,final_collapsed
+43,100,300,-0.1698601245880127,300,-0.8167396783828735,300,-0.0125,300,-0.3573601245880127,1999,0.8026370406150818,0.8458218574523926,0.5828537940979004,0.9598541259765625,-0.2197832465171814,1
