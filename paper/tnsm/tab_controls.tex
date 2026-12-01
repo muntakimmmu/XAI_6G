@@ -13,6 +13,10 @@ Sentinel~\cite{alfatemi2026sentinel} & 0.2M & PPO & yes & -- & -0.304$^\circ$ & 
 \;\;lowest-outage checkpoint & 0.2M & PPO & yes & sel. & -0.313$^\circ$ & 34.3$^\circ$ & 2/10 \\
 \;\;final checkpoint & 0.2M & PPO & yes & -- & -0.352$^\circ$ & 49.8 & 2/10 \\
 \midrule
+Sentinel, retrained$^\dagger$ & 0.2M & PPO & yes & -- & -0.313$^\circ$ & 35.4$^\circ$ & 2/10 \\
+Sentinel, retrained$^\dagger$ & 1.35M & PPO & yes & -- & -0.316$^\circ$ & 36.9$^\circ$ & 1/10 \\
+\;\;final checkpoint & 1.35M & PPO & yes & -- & -0.325$^\circ$ & 33.0 & 4/10 \\
+\midrule
 PPO + shield & 1.35M & PPO & no & -- & -0.276$^\circ$ & 19.6 & 6/10 \\
 PPO-Lagrangian + shield & 1.35M & PPO & no & yes & -0.273$^\circ$ & 12.6 & 8/10 \\
 GRPO + budget, no reference & 1.35M & GRPO & no & yes & -0.253 & 36.5 & 6/10 \\
@@ -29,5 +33,5 @@ IMBANG & 0.6M & GRPO & no & yes & -0.248 & 12.9 & 10/10 \\
 \end{tabular}}
 
 \vspace{2pt}
-\parbox{\columnwidth}{\scriptsize Learn.: simulator windows used for learning. Budget: outage budget in training (sel.: Sentinel's own lowest-outage checkpoint selection). Test: seeds with severe-outage rate at most 0.05. $^\star$Better, $^\circ$worse than IMBANG (paired $t$-test, Holm-corrected over the twelve comparisons, $p<0.05$).}
+\parbox{\columnwidth}{\scriptsize Learn.: simulator windows used for learning. Budget: outage budget in training (sel.: Sentinel's own lowest-outage checkpoint selection). Test: seeds with severe-outage rate at most 0.05. $^\star$Better, $^\circ$worse than IMBANG (paired $t$-test, Holm-corrected over the 15 comparisons, $p<0.05$). $^\dagger$Sentinel's code and settings, retrained here for 2{,}000 and 13{,}500 generations.}
 \end{table}

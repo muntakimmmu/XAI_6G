@@ -14,3 +14,9 @@ The Sentinel repository states that it is distributed under the MIT License
 (README badge; no LICENSE file was present in the checked-out revision).
 Sentinel's released model checkpoints are loaded, not redistributed, by the
 evaluation scripts in this repository.
+
+runs_rev/sentinel_long/ holds checkpoints and logs of Sentinel retrained in this work with
+Sentinel's own training script (training/train_ppo.py), run unchanged apart from the number of
+generations, the seed and the output folder (scripts/sentinel_long.py), for 2,000 and 13,500
+generations. results/revision/sentinel_released_selection.csv reproduces four columns of the
+validation log (checkpoint_selection.csv) of Sentinel's released paper-mode run.

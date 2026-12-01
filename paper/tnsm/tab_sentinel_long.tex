@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\caption{Sentinel Retrained with Its Own Code at Its Published Budget and at IMBANG's (Ten Seeds, Eight Test Scenarios)}
+\label{tab:s-sentlong}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Checkpoint & Learning & Total windows & Selected gen. & Composite & Severe & Leakage & Quality & Budget met \\
+\midrule
+Released, best composite & 0.2M & 0.52 & 175 & -0.304 & 34.4 & 0.876 & 0.738 & 2/10 \\
+Released, lowest outage & 0.2M & 0.52 & -- & -0.313 & 34.3 & 0.885 & 0.738 & 2/10 \\
+Released, final & 0.2M & 0.52 & 2000 & -0.352 & 49.8 & 0.901 & 0.733 & 2/10 \\
+\midrule
+Retrained, best composite & 0.2M & 0.52 & 50 & -0.313 & 35.4 & 0.883 & 0.738 & 2/10 \\
+Retrained, best composite & 1.35M & 9.77 & 50 & -0.316 & 36.9 & 0.885 & 0.737 & 1/10 \\
+Retrained, lowest outage & 1.35M & 9.77 & -- & -0.314 & 34.7 & 0.885 & 0.738 & 2/10 \\
+Retrained, final & 1.35M & 9.77 & 13500 & -0.325 & 33.0 & 0.901 & 0.740 & 4/10 \\
+\midrule
+IMBANG & 1.35M & 5.18 & -- & -0.246 & 14.8 & 0.839 & 0.739 & 10/10 \\
+\bottomrule
+\end{tabular}}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\footnotesize Learning and total windows in millions per run; total windows include validation, Hall-of-Fame and anti-forgetting evaluations. Selected gen.: median generation of the best-composite checkpoint. In the 13{,}500-generation runs, 8 of ten seeds select a checkpoint from the first 2{,}000 generations, 6 of them from generation 50.}
+\end{table}

@@ -13,7 +13,7 @@ METHODS="span span_nosafe span_cgrpo span_cgrpo_safe span_entropy span_abscost n
 SCRIPTS="train.py run_all.sh evaluate.py span_report.py cliff_probe.py intensity_sweep.py human_in_loop.py
          mechanism_probe.py diagnostics.py icc_assets.py nl_assets.py safe_member_check.py supp_assets.py
          coml_assets.py tnsm_assets.py adaptive_attacker.py restoration_probe.py concept_example.py
-         revision_eval.py count_windows.py"
+         revision_eval.py count_windows.py sentinel_long.py sentinel_long_resume.sh sentinel_long_finish.sh"
 
 mkdir -p "$DST"
 # keep an existing .git (so the repository can be updated in place), replace everything else
@@ -41,6 +41,11 @@ cp results/{safe_member_check_upstream_by_seed.csv,restoration_probe_by_seed.csv
 for m in $METHODS; do cp -r runs/inline/$m "$DST"/runs/inline/; done
 # IMBANG at reduced learning budgets (0.2M and 0.6M windows), used by revision_eval.py
 for b in b200k b600k; do mkdir -p "$DST"/runs_rev/$b/inline; cp -r runs_rev/$b/inline/span "$DST"/runs_rev/$b/inline/; done
+# Sentinel retrained with its own code for 2,000 and 13,500 generations (scripts/sentinel_long.py):
+# checkpoints, validation logs and metrics; resume snapshots and console logs are not shipped
+mkdir -p "$DST"/runs_rev/sentinel_long
+cp -r runs_rev/sentinel_long/{check,long}_seed* "$DST"/runs_rev/sentinel_long/
+find "$DST"/runs_rev/sentinel_long -name resume_state.pt -delete
 
 cp release/README.md release/LICENSE release/CITATION.cff release/gitignore.txt "$DST"/
 mv "$DST"/gitignore.txt "$DST"/.gitignore

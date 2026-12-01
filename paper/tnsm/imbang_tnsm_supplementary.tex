@@ -46,6 +46,7 @@ This document supports the main paper with material for which ten pages leave no
 \item the training procedure as pseudocode, every setting, and an account of all simulator windows a run uses (Section~\ref{sec:s-train});
 \item the evaluation protocols and statistics (Section~\ref{sec:s-eval});
 \item extended results: all metrics with confidence intervals, all trained methods, paired tests, Protocol~A by scenario, the red team, per-seed results and the operating curve over attack intensity (Section~\ref{sec:s-results});
+\item Sentinel retrained with its own code at its published budget and at IMBANG's (Section~\ref{sec:s-sentlong});
 \item the decomposition of outages into unavoidable and mitigation-induced ones, and the sensitivity to benign load (Section~\ref{sec:s-decomp});
 \item mechanism diagnostics behind Section~V-C of the paper and the signal-restoration probe (Section~\ref{sec:s-mech});
 \item the limits of the safe-side guarantee, the learned attacker, the simulated operator for ICMP floods, rule distillation and training cost (Sections~\ref{sec:s-limits}--\ref{sec:s-interp});
@@ -85,6 +86,8 @@ PPO + shield & \texttt{ppo} & PPO with a critic, same shield and learning budget
 PPO-Lagrangian + shield & \texttt{ppo\_lag} & PPO + shield with IMBANG's outage budget, dual ascent and feasibility-first selection \\
 Sentinel & \texttt{Sentinel} & released \texttt{best\_benchmark} checkpoints of~\cite{alfatemi2026sentinel} \\
 Sentinel, lowest-outage selection & \texttt{Sentinel-safety} & released \texttt{best\_safety} checkpoints \\
+Sentinel, retrained (0.2M) & \texttt{Sentinel-retrained} & Sentinel's code rerun for 2{,}000 generations (\texttt{runs\_rev/sentinel\_long/check\_seed*}) \\
+Sentinel, retrained (1.35M) & \texttt{Sentinel@1.35M} & Sentinel's code rerun for 13{,}500 generations (\texttt{runs\_rev/sentinel\_long/long\_seed*}) \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -243,7 +246,7 @@ Algorithm~\ref{alg:s-imbang} summarises one training iteration; the paragraphs b
 
 \input{tab_hyper.tex}
 
-\textbf{Simulator use.} Table~\ref{tab:s-windows} counts every window that one IMBANG run simulates, obtained by instrumenting the simulator (\texttt{scripts/count\_windows.py}) and attributing each call to the routine that made it. Only the learning windows (warm-up and group rollouts) enter a gradient; this is the budget quoted in Section~VII-B of the paper and matched in the equal-budget control of Table~IV. The remaining windows evaluate fixed policies. At the equal learning budget of 0.2M windows, IMBANG simulates 0.86M windows in total, against about 0.36M for Sentinel.
+\textbf{Simulator use.} Table~\ref{tab:s-windows} counts every window that one IMBANG run simulates, obtained by instrumenting the simulator (\texttt{scripts/count\_windows.py}) and attributing each call to the routine that made it. Only the learning windows (warm-up and group rollouts) enter a gradient; this is the budget quoted in Section~VII-B of the paper and matched in the equal-budget control of Table~IV. The remaining windows evaluate fixed policies. At the equal learning budget of 0.2M windows, IMBANG simulates 0.86M windows in total, against 0.52M for Sentinel. Sentinel's evaluation windows follow from its training script: every 50 generations it validates on 4{,}000 windows, scores a Hall-of-Fame candidate on 300, and re-tests the defender against every attacker stored so far on 200 windows each. The last of these grows with training: over $N$ validation rounds it costs $200\,N(N+1)/2$ windows, 0.16M at 2{,}000 generations but 7.26M at 13{,}500, so that a Sentinel run at IMBANG's learning budget simulates 9.77M windows in total, against 5.18M for IMBANG.
 
 \input{tab_windows.tex}
 
@@ -305,6 +308,18 @@ Table~\ref{tab:s-methods} also lists the four reference heuristics shipped with 
 \end{figure}
 
 \input{supp/tab_intensity.tex}
+
+% ===========================================================================
+\section{Sentinel Retrained at Both Budgets}
+\label{sec:s-sentlong}
+% ===========================================================================
+Table~IV of the paper compares IMBANG with Sentinel at either method's learning budget. Table~\ref{tab:s-sentlong} gives the details. We reran Sentinel's own training script~\cite{sentinelcode} for its published 2{,}000 generations (0.2M learning windows) and for 13{,}500 generations (1.35M, IMBANG's budget), changing only the number of generations, the seed and the output folder (\texttt{scripts/sentinel\_long.py}); every other setting, including the co-evolving attacker, the Hall of Fame and the checkpoint selection, is Sentinel's.
+
+\textbf{Retraining does not reproduce the release bit for bit.} Sentinel's training is deterministic on our machine: two runs of the same seed agree generation by generation. The released run, however, departs from our retrain after a few dozen generations (from generation 27 for seed 42), which we attribute to floating-point differences between machines that reinforcement learning then amplifies. On average the two perform alike: the retrained 0.2M checkpoints score $-0.313$ with 35.4 outages, against $-0.304$ and 34.4 for the release, a difference that is not significant ($p=0.34$). We therefore measure the effect of the budget between retrains.
+
+\textbf{A larger budget does not help Sentinel.} At 13{,}500 generations Sentinel scores $-0.316$ with 36.9 outages, not significantly different from its 0.2M retrain ($p=0.34$ for the score, $p=0.35$ for outages), and meets the budget on one test seed. IMBANG scores higher on every seed, by 0.071 on average ($p=3\times10^{-6}$), with 22.1 fewer outages ($p=2\times10^{-4}$) and 4.5 points less leakage. The validation log explains why the budget is wasted: in eight of ten seeds the selected checkpoint comes from the first 2{,}000 generations, in six from generation 50, the very first validation round; after generation 2{,}000 the validation score exceeds its early peak in only two seeds, and on average it ends 0.16 below its best. Sentinel's final checkpoints at 13{,}500 generations have fewer outages (33.0) only because they filter less (leakage 0.901), so their score is lower still ($-0.325$). The extra budget therefore makes Sentinel's co-evolution longer, but not better, which strengthens limitation L3.
+
+\input{tab_sentinel_long.tex}
 
 % ===========================================================================
 \section{Outage Decomposition and Sensitivity to Benign Load}
@@ -429,6 +444,8 @@ Sentinel's checkpoints and reference code are not redistributed; the scripts exp
 \item \emph{training} (option \texttt{train}): IMBANG is retrained for seed 42 in a scratch directory, and its \texttt{champion.pt} must be bit-identical to the shipped checkpoint.
 \end{enumerate}
 \texttt{bash scripts/verify\_reproduction.sh all} runs all four in under three minutes on one core. The full grid of methods and ten seeds takes about 6 CPU-hours to retrain. We tested the archive with Python 3.11, PyTorch 2.14 (CPU), NumPy 2.4, pandas 3.0, scikit-learn 1.9, SciPy 1.17 and Matplotlib 3.11.
+
+\textbf{Retraining Sentinel.} \texttt{scripts/sentinel\_long.py} runs Sentinel's training script with only the number of generations, the seed and the output folder changed, and \texttt{scripts/sentinel\_long\_resume.sh} runs the twenty jobs of Section~\ref{sec:s-sentlong}. Two additions keep long runs practical without changing their result. First, Sentinel's defender stores every state it visits in lists that only its rule-distillation routine reads, which its training never calls; over 13{,}500 generations they grow to about 10\,GB per run, so they are emptied each generation. Second, the complete training state (environment, agents with optimisers, Hall of Fame, checkpoint trackers, metrics and random-number states) is saved every 250 generations, so an interrupted run resumes where it stopped. We tested both: metrics, checkpoint selection and every saved model are byte-identical to an unmodified, uninterrupted run. A 13{,}500-generation run takes about three hours on one core, against 2.6 minutes for IMBANG.
 
 \textbf{Scope.} All results come from Sentinel's simulator, a window-level fluid model with one bottleneck, and not from production traffic. The simulator and shield port are derived from Sentinel's MIT-licensed code~\cite{sentinelcode}.
 

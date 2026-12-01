@@ -98,6 +98,10 @@ python scripts/train.py --method span --seed 42                 # one IMBANG run
 MAIN="span span_nosafe span_cgrpo ref_teacher ref_fixed ref_random ref_safe_random ppo" \
 ABL="" JOBS=4 bash scripts/run_all.sh                           # main methods, seeds 42-51
 ```
+Sentinel can be retrained with its own code for any number of generations (one generation is 100
+learning windows); `bash scripts/sentinel_long_resume.sh` reruns the twenty runs of the paper (seeds
+42-51 at 2,000 and 13,500 generations, about three hours per long run on one core). Runs resume from
+snapshots saved every 250 generations if interrupted, with identical results.
 Retraining overwrites the checkpoints in `runs/inline/`; use `--out runs/timing` with
 `scripts/train.py` to time runs without touching them.
 
@@ -124,6 +128,7 @@ The code predates the final name of the method. In file names and CSV columns, m
 | `span_k02`, `span_k10`, `span_umild` | IMBANG with budget 0.02 / 0.10 / shift u ~ U(0.5, 0.9) |
 | `span@200k`, `span@600k` | IMBANG trained for 0.2M / 0.6M learning windows (`runs_rev/`) |
 | `Sentinel` | Sentinel's released `best_benchmark` checkpoints (`Sentinel-safety`: `best_safety`) |
+| `Sentinel-retrained`, `Sentinel@1.35M` | Sentinel retrained with its own code for 2,000 / 13,500 generations (`runs_rev/sentinel_long/`) |
 
 In the CSV files, `benchmark` is the composite score, `severe` is severe outages per 500 windows,
 `leakage` is the share of attack traffic delivered and `quality` is service quality.
@@ -149,6 +154,7 @@ In the CSV files, `benchmark` is the composite score, `severe` is severe outages
 | Outage decomposition (unavoidable vs mitigation-induced) | `results/revision/outage_decomposition_by_seed.csv` | `revision_eval.py decompose` | `tnsm_assets.py` |
 | Benign-load sensitivity | `results/revision/load_sensitivity_by_seed.csv` | `revision_eval.py load` | `tnsm_assets.py` |
 | Simulator-window accounting | `results/revision/window_count_span_{500,74}.json` | `count_windows.py` | `tnsm_assets.py` |
+| Sentinel retrained at 0.2M and 1.35M learning windows | `results/revision/sentinel_long_by_seed.csv`, `runs_rev/sentinel_long/` | `sentinel_long.py`, `sentinel_long_resume.sh`, `revision_eval.py sentinel_long` | `tnsm_assets.py` |
 
 ## Settings
 
